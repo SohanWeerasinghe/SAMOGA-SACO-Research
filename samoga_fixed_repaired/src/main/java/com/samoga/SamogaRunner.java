@@ -1,0 +1,231 @@
+package com.samoga;
+
+import com.samoga.encoder.DecimalEncoder;
+import com.samoga.engine.MultiResourceObjective;
+import com.samoga.engine.SamogaEngine;
+import com.samoga.metrics.GenerationStats;
+import com.samoga.metrics.MetricsExporter;
+import com.samoga.noise.StochasticNoiseInjector;
+import com.samoga.parser.GoogleTraceParser;
+
+import java.util.List;
+import java.util.Random;
+
+/**
+ * SAMOGA Simulation Runner — standalone entry point.
+ *
+ * <p>When run without CloudSim (Research Tier evaluation mode), this runner
+ * synthesizes a workload directly from parameters (or from Google Trace files)
+ * and exercises the full SAMOGA pipeline:
+ *
+ * <ol>
+ *   <li>Load / synthesize workload</li>
+ *   <li>Configure and run {@link SamogaEngine}</li>
+ *   <li>Evaluate best schedule with {@link MultiResourceObjective}</li>
+ *   <li>Measure RSI with {@link StochasticNoiseInjector}</li>
+ *   <li>Export all metrics to CSV via {@link MetricsExporter}</li>
+ * </ol>
+ *
+ * <p>For full CloudSim integration, use {@link com.samoga.broker.SamogaBroker}
+ * as your datacenter broker in a CloudSim Plus simulation.
+ *
+ * <h2>Usage</h2>
+ * <pre>
+ *   # Synthetic workload (quick test)
+ *   java -jar samoga.jar --mode synthetic --tasks 10000 --vms 50
+ *
+ *   # Google Traces (full experiment)
+ *   java -jar samoga.jar --mode trace --file path/to/task_events.csv --tasks 50000 --vms 200
+ * </pre>
+ */
+public class SamogaRunner {
+
+    public static void main(String[] args) throws Exception {
+        System.out.println("╔══════════════════════════════════════════╗");
+        System.out.println("║         SAMOGA Framework v1.0.0          ║");
+        System.out.println("║  Self-Adaptive Multi-Objective GA        ║");
+        System.out.println("╚══════════════════════════════════════════╝");
+        System.out.println();
+
+        // Parse CLI args (simple key=value)
+        String mode      = getArg(args, "--mode",  "synthetic");
+        String traceFile = getArg(args, "--file",  "");
+        int    numTasks  = Integer.parseInt(getArg(args, "--tasks", "5000"));
+        int    numVms    = Integer.parseInt(getArg(args, "--vms",   "50"));
+        int    maxGen    = Integer.parseInt(getArg(args, "--gen",   "300"));
+        int    popSize   = Integer.parseInt(getArg(args, "--pop",   "100"));
+        String outputDir = getArg(args, "--output", "output");
+
+        System.out.printf("Mode: %s | Tasks: %d | VMs: %d | Gens: %d | Pop: %d%n%n",
+                mode, numTasks, numVms, maxGen, popSize);
+
+        // ---- 1. Build workload ----
+        double[] taskMips, taskRamMb, taskStorageMb, taskBwMbps;
+        long[]   taskLength;
+
+        if ("trace".equals(mode) && !traceFile.isEmpty()) {
+            System.out.println("Loading legacy task_events CSV (derived execution-length/bandwidth proxies) from: " + traceFile);
+            GoogleTraceParser parser = new GoogleTraceParser();
+            List<GoogleTraceParser.TaskSpec> tasks = parser.parseTaskEvents(traceFile, numTasks);
+            numTasks     = tasks.size();
+            taskMips      = GoogleTraceParser.extractMips(tasks);
+            taskRamMb     = GoogleTraceParser.extractRamMb(tasks);
+            taskStorageMb = GoogleTraceParser.extractStorageMb(tasks);
+            taskBwMbps    = GoogleTraceParser.extractBwMbps(tasks);
+            taskLength    = GoogleTraceParser.extractLengthsMI(tasks);
+        } else {
+            System.out.println("Using synthetic workload...");
+            taskMips      = syntheticMips(numTasks);
+            taskRamMb     = syntheticRam(numTasks);
+            taskStorageMb = syntheticStorage(numTasks);
+            taskBwMbps    = syntheticBandwidth(numTasks);
+            taskLength    = syntheticLength(numTasks);
+        }
+
+        // VM specs: heterogeneous fleet
+        double[] vmMips      = heterogeneousVmMips(numVms);
+        double[] vmRamMb     = uniformArray(numVms, 32_768);   // 32 GB each
+        double[] vmStorageMb = uniformArray(numVms, 1_000_000); // 1 TB each
+        double[] vmBwMbps    = uniformArray(numVms, 10_000);   // 10 Gbps each
+
+        // ---- 2. Configure objective function ----
+        MultiResourceObjective objective = new MultiResourceObjective(numTasks, numVms)
+                .setTaskMips(taskMips)
+                .setTaskRamMb(taskRamMb)
+                .setTaskStorageMb(taskStorageMb)
+                .setTaskBwMbps(taskBwMbps)
+                .setTaskLength(taskLength)
+                .setVmMips(vmMips)
+                .setVmRamMb(vmRamMb)
+                .setVmStorageMb(vmStorageMb)
+                .setVmBwMbps(vmBwMbps)
+                .setWeights(0.40, 0.20, 0.15, 0.15, 0.10);
+
+        // ---- 3. Run SAMOGA ----
+        SamogaEngine.Config config = new SamogaEngine.Config();
+        config.maxGenerations  = maxGen;
+        config.populationSize  = popSize;
+        config.shadeArchiveSize = 10;
+        config.verbose         = true;
+        String seedArg = getArg(args, "--seed", "");
+        config.seed = seedArg.isEmpty() ? null : Long.parseLong(seedArg);
+
+        long startMs = System.currentTimeMillis();
+        SamogaEngine engine   = new SamogaEngine(numTasks, numVms, objective, config);
+        DecimalEncoder best   = engine.optimize();
+        long runtimeMs        = System.currentTimeMillis() - startMs;
+
+        System.out.printf("%nOptimization complete in %.2fs%n", runtimeMs / 1000.0);
+
+        // ---- 4. Evaluate best schedule ----
+        MultiResourceObjective.ObjectiveBreakdown bd = objective.evaluateDetailed(best);
+        System.out.println("\nFinal schedule breakdown:");
+        System.out.println(bd);
+
+        // ---- 5. RSI measurement ----
+        System.out.println("\nMeasuring schedule stability (±10% noise, 30 trials)...");
+        StochasticNoiseInjector injector = new StochasticNoiseInjector(taskMips, 0.10);
+        StochasticNoiseInjector.RsiResult rsi =
+                injector.computeRollingStabilityIndex(best, objective, 30);
+        System.out.println(rsi);
+
+        // ---- 6. Memory footprint report ----
+        System.out.printf("%nMemory Report:%n");
+        System.out.printf("  Decimal encoding:  %,d bytes (%,d tasks × 4)%n",
+                best.memoryBytes(), numTasks);
+        System.out.printf("  Binary equivalent: %,d bytes (%,d tasks × %d VMs × 4)%n",
+                (long) numTasks * numVms * 4, numTasks, numVms);
+        System.out.printf("  Reduction factor:  %.0f×%n", (double) numVms);
+
+        // ---- 7. Export metrics ----
+        MetricsExporter exporter = new MetricsExporter(outputDir);
+        List<GenerationStats> history = engine.getHistory();
+
+        // Attach RSI to last generation stats
+        if (!history.isEmpty()) {
+            history.get(history.size() - 1).rollingStabilityIndex = rsi.rsi;
+        }
+
+        exporter.exportConvergence(history);
+        exporter.exportSchedule(best, numVms);
+        exporter.exportRsi(rsi);
+        exporter.exportSummary(engine.getBestFitness(), bd, rsi, numTasks, numVms, runtimeMs);
+
+        System.out.println("\nAll results exported to: " + outputDir + "/");
+        System.out.println("Run 'python scripts/visualize.py " + outputDir + "' to generate plots.");
+    }
+
+    // -------------------------------------------------------------------------
+    // Synthetic workload generators
+    // -------------------------------------------------------------------------
+
+    /** Heterogeneous MIPS: mix of light (100-500), medium (500-2000), heavy (2000-5000) */
+    private static double[] syntheticMips(int n) {
+        Random rng = new Random(42);
+        double[] mips = new double[n];
+        for (int i = 0; i < n; i++) {
+            double tier = rng.nextDouble();
+            if      (tier < 0.60) mips[i] = 100  + rng.nextDouble() * 400;   // light 60%
+            else if (tier < 0.90) mips[i] = 500  + rng.nextDouble() * 1500;  // medium 30%
+            else                  mips[i] = 2000 + rng.nextDouble() * 3000;  // heavy 10%
+        }
+        return mips;
+    }
+
+    private static double[] syntheticRam(int n) {
+        Random rng = new Random(43);
+        double[] ram = new double[n];
+        for (int i = 0; i < n; i++) ram[i] = 128 + rng.nextDouble() * 16000;  // 128MB–16GB
+        return ram;
+    }
+
+    private static double[] syntheticStorage(int n) {
+        Random rng = new Random(44);
+        double[] s = new double[n];
+        for (int i = 0; i < n; i++) s[i] = 500 + rng.nextDouble() * 50000;  // 500MB–50GB
+        return s;
+    }
+
+    private static double[] syntheticBandwidth(int n) {
+        Random rng = new Random(45);
+        double[] bw = new double[n];
+        for (int i = 0; i < n; i++) bw[i] = 10 + rng.nextDouble() * 990;  // 10–1000 Mbps
+        return bw;
+    }
+
+    private static long[] syntheticLength(int n) {
+        Random rng = new Random(46);
+        long[] len = new long[n];
+        for (int i = 0; i < n; i++) len[i] = 100 + (long)(rng.nextDouble() * 9900);  // 100–10000 MI
+        return len;
+    }
+
+    private static double[] heterogeneousVmMips(int n) {
+        Random rng = new Random(99);
+        double[] mips = new double[n];
+        for (int i = 0; i < n; i++) {
+            double tier = rng.nextDouble();
+            if      (tier < 0.5) mips[i] = 1000;   // standard
+            else if (tier < 0.8) mips[i] = 2000;   // high-CPU
+            else                 mips[i] = 4000;   // compute-optimized
+        }
+        return mips;
+    }
+
+    private static double[] uniformArray(int n, double value) {
+        double[] a = new double[n];
+        java.util.Arrays.fill(a, value);
+        return a;
+    }
+
+    // -------------------------------------------------------------------------
+    // CLI argument parser
+    // -------------------------------------------------------------------------
+
+    private static String getArg(String[] args, String key, String defaultVal) {
+        for (int i = 0; i < args.length - 1; i++) {
+            if (args[i].equals(key)) return args[i + 1];
+        }
+        return defaultVal;
+    }
+}

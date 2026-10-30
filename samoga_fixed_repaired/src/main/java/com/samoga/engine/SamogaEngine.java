@@ -1,0 +1,396 @@
+package com.samoga.engine;
+
+import com.samoga.encoder.DecimalEncoder;
+import com.samoga.metrics.GenerationStats;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * SAMOGA Engine — Self-Adaptive Multi-Objective Genetic Algorithm.
+ *
+ * <p>Core algorithm loop:
+ * <ol>
+ *   <li>Initialize population of {@link DecimalEncoder} chromosomes</li>
+ *   <li>Evaluate each individual using {@link MultiResourceObjective}</li>
+ *   <li>Sample CR and MR from {@link ShadeArchive}</li>
+ *   <li>Select parents via tournament, produce offspring via crossover + mutation</li>
+ *   <li>Replace parent if offspring improves fitness; record (CR, MR, Δf) success</li>
+ *   <li>Commit successful parameters to SHADE archive</li>
+ *   <li>Apply fairness aging credits to prevent task starvation</li>
+ *   <li>Repeat until max generations or convergence</li>
+ * </ol>
+ *
+ * <p>The engine is decoupled from CloudSim: it works on abstract task/VM indices.
+ * The CloudSim broker translates between CloudSim Cloudlet objects and these indices.
+ */
+public class SamogaEngine {
+
+    // -------------------------------------------------------------------------
+    // Configuration
+    // -------------------------------------------------------------------------
+
+    public static class Config {
+        public int    populationSize   = 100;
+        public int    maxGenerations   = 500;
+        public int    tournamentSize   = 3;
+        public int    shadeArchiveSize = 10;
+        public double eliteRatio       = 0.10;   // top 10% survive unchanged
+        public double fairnessMultiplier = 0.9;  // fitness bonus for long-waiting tasks
+        public int    starvationThreshold = 50;  // gens without assignment = starving
+        public double convergenceThreshold = 1e-6;  // stop if best fitness change < this
+        public int    convergenceWindow    = 30;     // over this many generations
+        public boolean verbose = true;
+        /** Null retains unseeded behavior; set explicitly for experiments. */
+        public Long seed = null;
+        /** Optional allowed task-to-VM assignments. */
+        public boolean[][] eligibleVms = null;
+
+        @Override public String toString() {
+            return String.format(
+                "Config{pop=%d, maxGen=%d, archive=%d, elite=%.0f%%, fairness=%.2f}",
+                populationSize, maxGenerations, shadeArchiveSize,
+                eliteRatio * 100, fairnessMultiplier);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // State
+    // -------------------------------------------------------------------------
+
+    private final Config               config;
+    private final int                  numTasks;
+    private final int                  numVms;
+    private final MultiResourceObjective objective;
+    private final ShadeArchive         shade;
+    private final Random               rng;
+    private final boolean[][] eligibleVms;
+
+    private DecimalEncoder[]           population;
+    private double[]                   fitness;
+    private int[]                      taskWaitGenerations;   // for fairness aging
+
+    private DecimalEncoder             bestIndividual;
+    private double                     bestFitness = Double.MAX_VALUE;
+    private final List<GenerationStats> history = new ArrayList<>();
+
+    // -------------------------------------------------------------------------
+    // Construction
+    // -------------------------------------------------------------------------
+
+    public SamogaEngine(int numTasks, int numVms,
+                        MultiResourceObjective objective,
+                        Config config) {
+        if (numTasks <= 0 || numVms <= 0 || config.populationSize < 2
+                || config.maxGenerations < 0 || config.tournamentSize <= 0
+                || config.shadeArchiveSize <= 0 || config.convergenceWindow <= 0
+                || !Double.isFinite(config.eliteRatio) || config.eliteRatio < 0 || config.eliteRatio >= 1)
+            throw new IllegalArgumentException("Invalid problem dimensions or GA configuration");
+        this.eligibleVms = copyEligibility(config.eligibleVms, numTasks, numVms);
+        this.numTasks  = numTasks;
+        this.numVms    = numVms;
+        this.objective = objective;
+        this.config    = config;
+        this.rng       = config.seed == null ? new Random() : new Random(config.seed);
+        this.shade     = new ShadeArchive(config.shadeArchiveSize, rng);
+        this.taskWaitGenerations = new int[numTasks];
+    }
+
+    // -------------------------------------------------------------------------
+    // Main entry point
+    // -------------------------------------------------------------------------
+
+    /**
+     * Run the full SAMOGA optimization loop.
+     *
+     * @return the best {@link DecimalEncoder} found (task→VM mapping)
+     */
+    public DecimalEncoder optimize() {
+        log("SAMOGA starting. " + config);
+        log(String.format("Problem: %d tasks × %d VMs", numTasks, numVms));
+
+        initializePopulation();
+        evaluateAll();
+        updateBest();
+
+        double[] recentBest = new double[config.convergenceWindow];
+        Arrays.fill(recentBest, Double.MAX_VALUE);
+
+        for (int gen = 0; gen < config.maxGenerations; gen++) {
+            double cr = shade.sampleCrossoverRate();
+            double mr = shade.sampleMutationRate();
+
+            runGeneration(cr, mr, gen);
+            shade.commitGeneration();
+            applyFairnessAging(gen);
+            updateBest();
+
+            GenerationStats stats = collectStats(gen, cr, mr);
+            history.add(stats);
+            recentBest[gen % config.convergenceWindow] = bestFitness;
+
+            if (gen % 50 == 0 || gen == config.maxGenerations - 1) {
+                log(String.format("Gen %4d | F=%.6f | CR=%.3f | MR=%.4f | %s",
+                        gen, bestFitness, shade.getMeanCr(), shade.getMeanMr(),
+                        objective.evaluateDetailed(bestIndividual)));
+            }
+
+            if (gen >= config.convergenceWindow && hasConverged(recentBest)) {
+                log("Convergence detected at generation " + gen + ". Stopping.");
+                break;
+            }
+        }
+
+        log("SAMOGA complete. Best fitness: " + bestFitness);
+        return bestIndividual.copy();
+    }
+
+    // -------------------------------------------------------------------------
+    // Initialization
+    // -------------------------------------------------------------------------
+
+    private void initializePopulation() {
+        population = new DecimalEncoder[config.populationSize];
+        fitness    = new double[config.populationSize];
+
+        // First individual: round-robin (good load-balanced baseline)
+        population[0] = new DecimalEncoder(numTasks, numVms, rng);
+        population[0].initRoundRobin();
+
+        // Rest: random
+        for (int i = 1; i < config.populationSize; i++) {
+            population[i] = new DecimalEncoder(numTasks, numVms, rng);
+            population[i].randomize();
+        }
+        for (DecimalEncoder individual : population) repairEligibility(individual);
+    }
+
+    private static boolean[][] copyEligibility(boolean[][] source, int tasks, int vms) {
+        if (source == null) return null;
+        if (source.length != tasks) throw new IllegalArgumentException("Eligibility task count mismatch");
+        boolean[][] copy = new boolean[tasks][vms];
+        for (int t=0; t<tasks; t++) {
+            if (source[t] == null || source[t].length != vms)
+                throw new IllegalArgumentException("Eligibility VM count mismatch");
+            int allowed=0;
+            for (int v=0; v<vms; v++) {
+                copy[t][v]=source[t][v];
+                if (source[t][v]) allowed++;
+            }
+            if (allowed==0) throw new IllegalArgumentException("No eligible VM for task index " + t);
+        }
+        return copy;
+    }
+
+    private void repairEligibility(DecimalEncoder individual) {
+        if (eligibleVms == null) return;
+        for (int t=0; t<numTasks; t++) {
+            if (eligibleVms[t][individual.getVmForTask(t)]) continue;
+            List<Integer> allowed = new ArrayList<>();
+            for (int v=0; v<numVms; v++) if (eligibleVms[t][v]) allowed.add(v);
+            individual.forceAssign(t, allowed.get(rng.nextInt(allowed.size())));
+        }
+    }
+
+    private void evaluateAll() {
+        for (int i = 0; i < config.populationSize; i++) {
+            fitness[i] = objective.evaluate(population[i]);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Generation loop
+    // -------------------------------------------------------------------------
+
+    private void runGeneration(double cr, double mr, int generation) {
+        int eliteCount = (int)(config.populationSize * config.eliteRatio);
+
+        // Sort population indices by fitness (ascending = better)
+        Integer[] indices = sortedIndices();
+
+        // Preserve elite individuals
+        DecimalEncoder[] newPop = new DecimalEncoder[config.populationSize];
+        double[] newFit         = new double[config.populationSize];
+        for (int e = 0; e < eliteCount; e++) {
+            int idx = indices[e];
+            newPop[e] = population[idx].copy();
+            newFit[e] = fitness[idx];
+        }
+
+        // Generate offspring for the rest
+        for (int i = eliteCount; i < config.populationSize; i++) {
+            // Tournament selection of two parents
+            int p1 = tournamentSelect(indices);
+            int p2 = tournamentSelect(indices);
+
+            // Crossover
+            DecimalEncoder offspring = (rng.nextDouble() < cr)
+                    ? population[p1].uniformCrossover(population[p2])
+                    : population[p1].copy();
+
+            // Mutation
+            offspring.mutate(mr);
+            repairEligibility(offspring);
+
+            double offFitness = objective.evaluate(offspring);
+            double parentFitness = fitness[p1];
+
+            // Greedy replacement: offspring replaces parent if better
+            if (offFitness < parentFitness) {
+                shade.recordSuccess(cr, mr, parentFitness - offFitness);
+                newPop[i] = offspring;
+                newFit[i] = offFitness;
+            } else {
+                newPop[i] = population[p1].copy();
+                newFit[i] = parentFitness;
+            }
+        }
+
+        population = newPop;
+        fitness    = newFit;
+    }
+
+    // -------------------------------------------------------------------------
+    // Fairness & anti-starvation
+    // -------------------------------------------------------------------------
+
+    /**
+     * Aging credit mechanism: tasks that have been unassigned or stuck on the
+     * same overloaded VM for too long get forcibly relocated to an underloaded VM.
+     *
+     * <p>Tracks per-task wait time in {@code taskWaitGenerations}. When a task
+     * exceeds {@code config.starvationThreshold} gens on its current VM, the
+     * best individual's assignment is perturbed via a fitness-multiplied credit.
+     */
+    private void applyFairnessAging(int currentGen) {
+        if (bestIndividual == null) return;
+
+        // Count tasks per VM in the current best schedule
+        int[] taskCountPerVm = new int[numVms];
+        for (int t = 0; t < numTasks; t++) {
+            taskCountPerVm[bestIndividual.getVmForTask(t)]++;
+        }
+        double avgTasksPerVm = (double) numTasks / numVms;
+
+        // Identify overloaded VMs (>20% above average)
+        boolean[] overloaded = new boolean[numVms];
+        boolean[] underloaded = new boolean[numVms];
+        for (int v = 0; v < numVms; v++) {
+            overloaded[v]  = taskCountPerVm[v] > avgTasksPerVm * 1.2;
+            underloaded[v] = taskCountPerVm[v] < avgTasksPerVm * 0.8;
+        }
+
+        // Find first underloaded VM for rescue target
+        int rescueVm = -1;
+        for (int v = 0; v < numVms; v++) {
+            if (underloaded[v]) { rescueVm = v; break; }
+        }
+        if (rescueVm < 0) return;  // perfectly balanced, nothing to do
+
+        // Rescue starving tasks (on overloaded VMs for too long)
+        int rescued = 0;
+        for (int t = 0; t < numTasks; t++) {
+            int currentVm = bestIndividual.getVmForTask(t);
+            if (overloaded[currentVm]) {
+                taskWaitGenerations[t]++;
+            } else {
+                taskWaitGenerations[t] = 0;
+            }
+
+            if (taskWaitGenerations[t] > config.starvationThreshold
+                    && (eligibleVms == null || eligibleVms[t][rescueVm])) {
+                // Apply fairness multiplier: move to underloaded VM
+                bestIndividual.forceAssign(t, rescueVm);
+                taskWaitGenerations[t] = 0;
+                rescued++;
+                // Re-evaluate after rescue
+                bestFitness = objective.evaluate(bestIndividual);
+            }
+        }
+
+        if (rescued > 0) {
+            log(String.format("  [Fairness] Rescued %d starving tasks to VM %d at gen %d",
+                    rescued, rescueVm, currentGen));
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Convergence & bookkeeping
+    // -------------------------------------------------------------------------
+
+    private void updateBest() {
+        for (int i = 0; i < config.populationSize; i++) {
+            if (fitness[i] < bestFitness) {
+                bestFitness    = fitness[i];
+                bestIndividual = population[i].copy();
+            }
+        }
+    }
+
+    private boolean hasConverged(double[] recentBest) {
+        double min = Double.MAX_VALUE, max = Double.MIN_VALUE;
+        for (double v : recentBest) {
+            if (v < min) min = v;
+            if (v > max) max = v;
+        }
+        return (max - min) < config.convergenceThreshold;
+    }
+
+    private GenerationStats collectStats(int gen, double cr, double mr) {
+        double sum = 0, min = Double.MAX_VALUE, max = 0;
+        for (double f : fitness) {
+            sum += f;
+            if (f < min) min = f;
+            if (f > max) max = f;
+        }
+        GenerationStats s = new GenerationStats();
+        s.generation  = gen;
+        s.bestFitness = bestFitness;
+        s.meanFitness = sum / config.populationSize;
+        s.worstFitness = max;
+        s.cr          = cr;
+        s.mr          = mr;
+        s.meanArchiveCr = shade.getMeanCr();
+        s.meanArchiveMr = shade.getMeanMr();
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // Selection
+    // -------------------------------------------------------------------------
+
+    private int tournamentSelect(Integer[] sortedIndices) {
+        int best = -1;
+        double bestF = Double.MAX_VALUE;
+        for (int k = 0; k < config.tournamentSize; k++) {
+            int candidate = rng.nextInt(config.populationSize);
+            if (fitness[candidate] < bestF) {
+                bestF = fitness[candidate];
+                best  = candidate;
+            }
+        }
+        return best;
+    }
+
+    private Integer[] sortedIndices() {
+        Integer[] idx = new Integer[config.populationSize];
+        for (int i = 0; i < idx.length; i++) idx[i] = i;
+        Arrays.sort(idx, (a, b) -> Double.compare(fitness[a], fitness[b]));
+        return idx;
+    }
+
+    // -------------------------------------------------------------------------
+    // Accessors
+    // -------------------------------------------------------------------------
+
+    public double              getBestFitness()  { return bestFitness;    }
+    public DecimalEncoder      getBestIndividual(){ return bestIndividual; }
+    public List<GenerationStats> getHistory()    { return history;        }
+    public ShadeArchive        getShade()        { return shade;          }
+
+    private void log(String msg) {
+        if (config.verbose) System.out.println("[SAMOGA] " + msg);
+    }
+}

@@ -1,0 +1,41 @@
+{
+  "jobId": "sync-d8df077b",
+  "status": "COMPLETE",
+  "schedule": [
+    {
+      "taskId": "t0",
+      "vmId": "v0",
+      "vmIndex": 0
+    },
+    {
+      "taskId": "t1",
+      "vmId": "v1",
+      "vmIndex": 1
+    },
+    {
+      "taskId": "t2",
+      "vmId": "v0",
+      "vmIndex": 0
+    },
+    {
+      "taskId": "t3",
+      "vmId": "v1",
+      "vmIndex": 1
+    }
+  ],
+  "metrics": {
+    "compositeFitness": 0.5800000000000001,
+    "makespan": 0.04,
+    "ramCv": 0.2,
+    "storageCv": 0.2,
+    "bwCv": 0.2,
+    "fairnessPenalty": 0.0,
+    "jfi": 1.0
+  },
+  "rsi": 0.964187720276305,
+  "runtimeMs": 4,
+  "message": null,
+  "executionRequest": null,
+  "executionResult": null,
+  "durationAssumption": null
+}

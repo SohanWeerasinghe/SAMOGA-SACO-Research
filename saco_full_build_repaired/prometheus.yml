@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+
+  # SACO Spring Boot actuator metrics
+  - job_name: saco-api
+    static_configs:
+      - targets: ['saco-api:8080']
+    metrics_path: /actuator/prometheus
+
+  # Kubernetes node exporter (when deployed to k8s)
+  - job_name: node-exporter
+    static_configs:
+      - targets: ['node-exporter:9100']
+    honor_labels: true
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

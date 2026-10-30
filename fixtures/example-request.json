@@ -1,0 +1,49 @@
+{
+  "tasks": [
+    {
+      "id": "t0",
+      "cpuRequest": 0.3,
+      "ramMb": 2048,
+      "lengthMI": 5000,
+      "storageMb": 500,
+      "bandwidthMbps": 10,
+      "cpuCores": 0.3,
+      "arrivalSeconds": 0
+    },
+    {
+      "id": "t1",
+      "cpuRequest": 0.8,
+      "ramMb": 8192,
+      "lengthMI": 12000,
+      "storageMb": 500,
+      "bandwidthMbps": 20,
+      "cpuCores": 0.8,
+      "arrivalSeconds": 0
+    }
+  ],
+  "vms": [
+    {
+      "id": "vm0",
+      "mips": 2000,
+      "ramMb": 32768,
+      "storageMb": 1000000,
+      "bandwidthMbps": 10000,
+      "cpuCores": 2
+    },
+    {
+      "id": "vm1",
+      "mips": 4000,
+      "ramMb": 4096,
+      "storageMb": 1000000,
+      "bandwidthMbps": 10000,
+      "cpuCores": 2
+    }
+  ],
+  "seed": 77,
+  "maxGenerations": 60,
+  "populationSize": 40,
+  "noiseLevel": 0.1,
+  "measureRsi": false,
+  "mode": "sync",
+  "capacityAware": true
+}

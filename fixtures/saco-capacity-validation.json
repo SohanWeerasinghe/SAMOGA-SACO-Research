@@ -1,0 +1,133 @@
+{
+  "formatVersion": 1,
+  "request": {
+    "vms": [
+      {
+        "id": "vm0",
+        "cpuCores": 2,
+        "ramMb": 4096
+      }
+    ],
+    "tasks": [
+      {
+        "id": "starts",
+        "arrivalSeconds": 0,
+        "durationSeconds": 5,
+        "cpuCores": 2,
+        "ramMb": 2048
+      },
+      {
+        "id": "waits",
+        "arrivalSeconds": 0,
+        "durationSeconds": 3,
+        "cpuCores": 1,
+        "ramMb": 2048
+      },
+      {
+        "id": "rejected",
+        "arrivalSeconds": 0,
+        "durationSeconds": 1,
+        "cpuCores": 3,
+        "ramMb": 512
+      }
+    ]
+  },
+  "result": {
+    "model": "finite-batch-fixed-duration-reservations-v1",
+    "policy": "arrival-order-first-fit-with-bypass",
+    "tasks": [
+      {
+        "taskId": "starts",
+        "status": "COMPLETE",
+        "reason": "STARTED_ON_ARRIVAL",
+        "vmId": "vm0",
+        "vmIndex": 0,
+        "arrivalSeconds": 0,
+        "startSeconds": 0,
+        "finishSeconds": 5,
+        "waitingSeconds": 0
+      },
+      {
+        "taskId": "waits",
+        "status": "COMPLETE",
+        "reason": "STARTED_AFTER_RESOURCE_RELEASE",
+        "vmId": "vm0",
+        "vmIndex": 0,
+        "arrivalSeconds": 0,
+        "startSeconds": 5,
+        "finishSeconds": 8,
+        "waitingSeconds": 5
+      },
+      {
+        "taskId": "rejected",
+        "status": "REJECTED",
+        "reason": "REQUIREMENTS_EXCEED_ALL_VM_CAPACITIES",
+        "vmId": null,
+        "vmIndex": null,
+        "arrivalSeconds": 0,
+        "startSeconds": null,
+        "finishSeconds": null,
+        "waitingSeconds": null
+      }
+    ],
+    "events": [
+      {
+        "timeSeconds": 0,
+        "type": "ARRIVAL",
+        "taskId": "starts",
+        "vmId": null,
+        "reservedCpuCores": null,
+        "reservedRamMb": null
+      },
+      {
+        "timeSeconds": 0,
+        "type": "ARRIVAL",
+        "taskId": "waits",
+        "vmId": null,
+        "reservedCpuCores": null,
+        "reservedRamMb": null
+      },
+      {
+        "timeSeconds": 0,
+        "type": "START",
+        "taskId": "starts",
+        "vmId": "vm0",
+        "reservedCpuCores": 2,
+        "reservedRamMb": 2048
+      },
+      {
+        "timeSeconds": 5,
+        "type": "FINISH",
+        "taskId": "starts",
+        "vmId": "vm0",
+        "reservedCpuCores": 0,
+        "reservedRamMb": 0
+      },
+      {
+        "timeSeconds": 5,
+        "type": "START",
+        "taskId": "waits",
+        "vmId": "vm0",
+        "reservedCpuCores": 1,
+        "reservedRamMb": 2048
+      },
+      {
+        "timeSeconds": 8,
+        "type": "FINISH",
+        "taskId": "waits",
+        "vmId": "vm0",
+        "reservedCpuCores": 0,
+        "reservedRamMb": 0
+      }
+    ],
+    "completedTasks": 2,
+    "rejectedTasks": 1,
+    "capacityViolations": 0,
+    "lastCompletionSeconds": 8,
+    "meanWaitingSeconds": 2.5,
+    "p95WaitingSeconds": 5,
+    "maxWaitingSeconds": 5,
+    "reservedCpuUtilization": 0.8125,
+    "reservedRamUtilization": 0.5
+  }
+}
