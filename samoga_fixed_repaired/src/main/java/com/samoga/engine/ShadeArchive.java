@@ -32,6 +32,7 @@ public class ShadeArchive {
     private final int archiveSize;          // H in the SHADE paper
     private final double[] crHistory;       // successful crossover rates
     private final double[] mrHistory;       // successful mutation rates
+    private int commitCount = 0;
     private int pointer;                    // current write position (circular)
     private final Random rng;
 
@@ -133,6 +134,7 @@ public class ShadeArchive {
         crHistory[pointer] = clamp(meanCr, CR_MIN, CR_MAX);
         mrHistory[pointer] = clamp(meanMr, MR_MIN, MR_MAX);
         pointer = (pointer + 1) % archiveSize;
+        commitCount++;
 
         successCr.clear();
         successMr.clear();
@@ -169,7 +171,7 @@ public class ShadeArchive {
 
     /** @return number of successful parameter records committed so far */
     public int getCommitCount() {
-        return pointer; // approximate — wraps after archiveSize
+        return commitCount;
     }
 
     // -------------------------------------------------------------------------
