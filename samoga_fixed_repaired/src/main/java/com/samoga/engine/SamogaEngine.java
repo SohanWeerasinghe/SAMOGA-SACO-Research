@@ -34,7 +34,8 @@ public class SamogaEngine {
 
     public enum AlgorithmMode {
         SHADE,
-        FIXED
+        FIXED,
+        FITNESS_ADAPTIVE
     }
 
     public static class Config {
@@ -139,18 +140,22 @@ public class SamogaEngine {
 
         for (int gen = 0; gen < config.maxGenerations; gen++) {
             if (budgetExhausted()) break;
-            boolean adaptive = config.algorithmMode == AlgorithmMode.SHADE;
-            double cr = adaptive
+            boolean shadeMode = config.algorithmMode == AlgorithmMode.SHADE;
+            double cr = shadeMode
                     ? shade.sampleCrossoverRate() : config.fixedCr;
-            double mr = adaptive
+            double mr = shadeMode
                     ? shade.sampleMutationRate() : config.fixedMr;
 
-            ShadeGenerationAudit audit = adaptive
+            ShadeGenerationAudit audit = shadeMode
                     ? new ShadeGenerationAudit(gen, cr, mr, shade)
                     : null;
 
-            runGeneration(cr, mr, gen, audit);
-            if (adaptive) {
+            double[] usedRates = runGeneration(cr, mr, gen, audit);
+            if (config.algorithmMode == AlgorithmMode.FITNESS_ADAPTIVE) {
+                cr = usedRates[0];
+                mr = usedRates[1];
+            }
+            if (shadeMode) {
                 shade.commitGeneration();
                 audit.finish(shade);
                 shadeAuditHistory.add(audit);
@@ -165,7 +170,7 @@ public class SamogaEngine {
 
             if (gen % 50 == 0 || gen == config.maxGenerations - 1) {
                 log(String.format("Gen %4d | F=%.6f | CR=%.3f | MR=%.4f | %s",
-                        gen, bestFitness, shade.getMeanCr(), shade.getMeanMr(),
+                        gen, bestFitness, cr, mr,
                         objective.evaluateDetailed(bestIndividual)));
             }
 
@@ -252,10 +257,32 @@ public class SamogaEngine {
     // Generation loop
     // -------------------------------------------------------------------------
 
-    private void runGeneration(
+    private double[] runGeneration(
             double cr, double mr, int generation,
             ShadeGenerationAudit audit) {
         int eliteCount = (int)(config.populationSize * config.eliteRatio);
+
+        boolean fitnessAdaptive =
+                config.algorithmMode == AlgorithmMode.FITNESS_ADAPTIVE;
+
+        double meanFitness = 0.0;
+        double generationBest = Double.POSITIVE_INFINITY;
+
+        if (fitnessAdaptive) {
+            for (double value : fitness) {
+                meanFitness += value;
+                generationBest = Math.min(generationBest, value);
+            }
+            meanFitness /= fitness.length;
+
+            // Protect the minimization invariant against
+            // floating-point rounding in homogeneous populations.
+            meanFitness = Math.max(meanFitness, generationBest);
+        }
+
+        double totalCr = 0.0;
+        double totalMr = 0.0;
+        int offspringCount = 0;
 
         // Sort population indices by fitness (ascending = better)
         Integer[] indices = sortedIndices();
@@ -282,13 +309,30 @@ public class SamogaEngine {
             int p1 = tournamentSelect(indices);
             int p2 = tournamentSelect(indices);
 
+            double offspringCr = fitnessAdaptive
+                    ? FitnessAdaptiveRates.crossoverRate(
+                            fitness[p1], fitness[p2],
+                            meanFitness, generationBest)
+                    : cr;
+
+            double offspringMr = fitnessAdaptive
+                    ? FitnessAdaptiveRates.mutationRate(
+                            fitness[p1], meanFitness, generationBest)
+                    : mr;
+
+            if (fitnessAdaptive) {
+                totalCr += offspringCr;
+                totalMr += offspringMr;
+                offspringCount++;
+            }
+
             // Crossover
-            DecimalEncoder offspring = (rng.nextDouble() < cr)
+            DecimalEncoder offspring = (rng.nextDouble() < offspringCr)
                     ? population[p1].uniformCrossover(population[p2])
                     : population[p1].copy();
 
             // Mutation
-            offspring.mutate(mr);
+            offspring.mutate(offspringMr);
             repairEligibility(offspring);
 
             double offFitness = evaluateCounted(offspring);
@@ -313,6 +357,20 @@ public class SamogaEngine {
 
         population = newPop;
         fitness    = newFit;
+
+        if (fitnessAdaptive && offspringCount > 0) {
+            double averageCr = totalCr / offspringCount;
+            double averageMr = totalMr / offspringCount;
+
+            // Keep recorded averages within the valid adaptive
+            // ranges despite floating-point accumulation error.
+            averageCr = Math.max(0.50, Math.min(0.90, averageCr));
+            averageMr = Math.max(0.01, Math.min(0.10, averageMr));
+
+            return new double[] { averageCr, averageMr };
+        }
+
+        return new double[] { cr, mr };
     }
 
     // -------------------------------------------------------------------------
@@ -420,6 +478,15 @@ public class SamogaEngine {
                 ? shade.getMeanCr() : Double.NaN;
         s.meanArchiveMr = config.algorithmMode == AlgorithmMode.SHADE
                 ? shade.getMeanMr() : Double.NaN;
+        MultiResourceObjective.ObjectiveBreakdown bd =
+                objective.evaluateDetailed(bestIndividual);
+
+        s.makespan = bd.makespan;
+        s.ramImbalance = bd.ramImbalance;
+        s.storageImbalance = bd.storageImbalance;
+        s.bwImbalance = bd.bwImbalance;
+        s.fairnessPenalty = bd.fairnessPenalty;
+
         return s;
     }
 

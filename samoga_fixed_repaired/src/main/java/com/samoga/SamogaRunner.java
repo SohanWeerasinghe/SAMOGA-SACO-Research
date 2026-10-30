@@ -6,6 +6,7 @@ import com.samoga.engine.SamogaEngine;
 import com.samoga.metrics.GenerationStats;
 import com.samoga.metrics.MetricsExporter;
 import com.samoga.noise.StochasticNoiseInjector;
+import com.samoga.parser.AlibabaTraceParser;
 import com.samoga.parser.GoogleTraceParser;
 
 import java.util.List;
@@ -67,10 +68,13 @@ public class SamogaRunner {
             case "fixed":
                 algorithmMode = SamogaEngine.AlgorithmMode.FIXED;
                 break;
+            case "adaptive":
+                algorithmMode = SamogaEngine.AlgorithmMode.FITNESS_ADAPTIVE;
+                break;
             default:
                 throw new IllegalArgumentException(
                         "Unknown algorithm: " + algorithmArg
-                        + ". Use shade or fixed.");
+                        + ". Use shade, fixed, or adaptive.");
         }
 
         double fixedCr = Double.parseDouble(getArg(args, "--cr", "0.50"));
@@ -94,6 +98,29 @@ public class SamogaRunner {
             taskStorageMb = GoogleTraceParser.extractStorageMb(tasks);
             taskBwMbps    = GoogleTraceParser.extractBwMbps(tasks);
             taskLength    = GoogleTraceParser.extractLengthsMI(tasks);
+        } else if ("alibaba".equals(mode)) {
+            if (traceFile.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "--mode alibaba requires --file path/to/batch_task.csv");
+            }
+
+            long sampleSeed = Long.parseLong(
+                    getArg(args, "--sample-seed", "2026"));
+
+            System.out.println("Loading Alibaba 2018 batch tasks from: " + traceFile);
+            System.out.println("Alibaba sampling seed: " + sampleSeed);
+
+            AlibabaTraceParser parser = new AlibabaTraceParser();
+            List<AlibabaTraceParser.TaskSpec> tasks =
+                    parser.parse(java.nio.file.Path.of(traceFile), numTasks, sampleSeed);
+
+            numTasks = tasks.size();
+            taskMips = AlibabaTraceParser.extractMips(tasks);
+            taskRamMb = AlibabaTraceParser.extractRamMb(tasks);
+            taskStorageMb = AlibabaTraceParser.extractStorageMb(tasks);
+            taskBwMbps = AlibabaTraceParser.extractBwMbps(tasks);
+            taskLength = AlibabaTraceParser.extractLengthsMI(tasks);
+
         } else {
             System.out.println("Using synthetic workload...");
             taskMips      = syntheticMips(numTasks);
