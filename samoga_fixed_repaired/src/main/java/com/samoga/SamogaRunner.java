@@ -56,6 +56,27 @@ public class SamogaRunner {
         int    popSize   = Integer.parseInt(getArg(args, "--pop",   "100"));
         String outputDir = getArg(args, "--output", "output");
 
+        String algorithmArg = getArg(args, "--algorithm", "shade")
+                .trim().toLowerCase(java.util.Locale.ROOT);
+
+        SamogaEngine.AlgorithmMode algorithmMode;
+        switch (algorithmArg) {
+            case "shade":
+                algorithmMode = SamogaEngine.AlgorithmMode.SHADE;
+                break;
+            case "fixed":
+                algorithmMode = SamogaEngine.AlgorithmMode.FIXED;
+                break;
+            default:
+                throw new IllegalArgumentException(
+                        "Unknown algorithm: " + algorithmArg
+                        + ". Use shade or fixed.");
+        }
+
+        double fixedCr = Double.parseDouble(getArg(args, "--cr", "0.50"));
+        double fixedMr = Double.parseDouble(getArg(args, "--mr", "0.05"));
+        long evaluationBudget = Long.parseLong(getArg(args, "--budget", "0"));
+
         System.out.printf("Mode: %s | Tasks: %d | VMs: %d | Gens: %d | Pop: %d%n%n",
                 mode, numTasks, numVms, maxGen, popSize);
 
@@ -106,14 +127,37 @@ public class SamogaRunner {
         config.maxGenerations  = maxGen;
         config.populationSize  = popSize;
         config.shadeArchiveSize = 10;
+        config.algorithmMode = algorithmMode;
+        config.fixedCr = fixedCr;
+        config.fixedMr = fixedMr;
+        config.maxEvaluations = evaluationBudget;
         config.verbose         = true;
         String seedArg = getArg(args, "--seed", "");
         config.seed = seedArg.isEmpty() ? null : Long.parseLong(seedArg);
+
+        System.out.printf(
+                "Algorithm: %s | Evaluation budget: %s%n",
+                algorithmMode,
+                evaluationBudget == 0 ? "unlimited"
+                        : Long.toString(evaluationBudget));
+
+        if (algorithmMode == SamogaEngine.AlgorithmMode.FIXED) {
+            System.out.printf(
+                    "Fixed parameters: CR=%.4f | MR=%.4f%n",
+                    fixedCr, fixedMr);
+        }
 
         long startMs = System.currentTimeMillis();
         SamogaEngine engine   = new SamogaEngine(numTasks, numVms, objective, config);
         DecimalEncoder best   = engine.optimize();
         long runtimeMs        = System.currentTimeMillis() - startMs;
+
+        System.out.printf(
+                "Objective evaluations used: %d / %s%n",
+                engine.getObjectiveEvaluationCount(),
+                config.maxEvaluations == 0
+                        ? "unlimited"
+                        : Long.toString(config.maxEvaluations));
 
         System.out.printf("%nOptimization complete in %.2fs%n", runtimeMs / 1000.0);
 
@@ -148,6 +192,7 @@ public class SamogaRunner {
 
         exporter.exportConvergence(history);
 
+        if (algorithmMode == SamogaEngine.AlgorithmMode.SHADE) {
         java.nio.file.Path auditFile = java.nio.file.Paths.get(
                 outputDir, "shade_adaptation_audit.csv");
 
@@ -161,6 +206,8 @@ public class SamogaRunner {
                 writer.write(audit.toCsv());
                 writer.newLine();
             }
+        }
+
         }
 
         exporter.exportSchedule(best, numVms);

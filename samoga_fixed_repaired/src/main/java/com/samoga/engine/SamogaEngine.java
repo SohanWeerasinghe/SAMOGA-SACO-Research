@@ -32,7 +32,15 @@ public class SamogaEngine {
     // Configuration
     // -------------------------------------------------------------------------
 
+    public enum AlgorithmMode {
+        SHADE,
+        FIXED
+    }
+
     public static class Config {
+        public AlgorithmMode algorithmMode = AlgorithmMode.SHADE;
+        public double fixedCr = 0.50;
+        public double fixedMr = 0.05;
         public int    populationSize   = 100;
         public int    maxGenerations   = 500;
         /** Zero disables the objective-evaluation budget. */
@@ -88,6 +96,11 @@ public class SamogaEngine {
                         Config config) {
         if (numTasks <= 0 || numVms <= 0 || config.populationSize < 2
                 || config.maxGenerations < 0 || config.tournamentSize <= 0
+                || config.algorithmMode == null
+                || !Double.isFinite(config.fixedCr)
+                || config.fixedCr < 0.0 || config.fixedCr > 1.0
+                || !Double.isFinite(config.fixedMr)
+                || config.fixedMr < 0.0 || config.fixedMr > 1.0
                 || config.maxEvaluations < 0
                 || (config.maxEvaluations > 0
                     && config.maxEvaluations < config.populationSize)
@@ -126,16 +139,22 @@ public class SamogaEngine {
 
         for (int gen = 0; gen < config.maxGenerations; gen++) {
             if (budgetExhausted()) break;
-            double cr = shade.sampleCrossoverRate();
-            double mr = shade.sampleMutationRate();
+            boolean adaptive = config.algorithmMode == AlgorithmMode.SHADE;
+            double cr = adaptive
+                    ? shade.sampleCrossoverRate() : config.fixedCr;
+            double mr = adaptive
+                    ? shade.sampleMutationRate() : config.fixedMr;
 
-            ShadeGenerationAudit audit =
-                    new ShadeGenerationAudit(gen, cr, mr, shade);
+            ShadeGenerationAudit audit = adaptive
+                    ? new ShadeGenerationAudit(gen, cr, mr, shade)
+                    : null;
 
             runGeneration(cr, mr, gen, audit);
-            shade.commitGeneration();
-            audit.finish(shade);
-            shadeAuditHistory.add(audit);
+            if (adaptive) {
+                shade.commitGeneration();
+                audit.finish(shade);
+                shadeAuditHistory.add(audit);
+            }
 
             applyFairnessAging(gen);
             updateBest();
@@ -275,11 +294,15 @@ public class SamogaEngine {
             double offFitness = evaluateCounted(offspring);
             double parentFitness = fitness[p1];
 
-            audit.recordComparison(parentFitness, offFitness);
+            if (audit != null) {
+                audit.recordComparison(parentFitness, offFitness);
+            }
 
             // Greedy replacement: offspring replaces parent if better
             if (offFitness < parentFitness) {
-                shade.recordSuccess(cr, mr, parentFitness - offFitness);
+                if (audit != null) {
+                    shade.recordSuccess(cr, mr, parentFitness - offFitness);
+                }
                 newPop[i] = offspring;
                 newFit[i] = offFitness;
             } else {
@@ -393,8 +416,10 @@ public class SamogaEngine {
         s.worstFitness = max;
         s.cr          = cr;
         s.mr          = mr;
-        s.meanArchiveCr = shade.getMeanCr();
-        s.meanArchiveMr = shade.getMeanMr();
+        s.meanArchiveCr = config.algorithmMode == AlgorithmMode.SHADE
+                ? shade.getMeanCr() : Double.NaN;
+        s.meanArchiveMr = config.algorithmMode == AlgorithmMode.SHADE
+                ? shade.getMeanMr() : Double.NaN;
         return s;
     }
 
