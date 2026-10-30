@@ -147,6 +147,22 @@ public class SamogaRunner {
         }
 
         exporter.exportConvergence(history);
+
+        java.nio.file.Path auditFile = java.nio.file.Paths.get(
+                outputDir, "shade_adaptation_audit.csv");
+
+        try (java.io.BufferedWriter writer =
+                     java.nio.file.Files.newBufferedWriter(auditFile)) {
+            writer.write(com.samoga.engine.ShadeGenerationAudit.csvHeader());
+            writer.newLine();
+
+            for (com.samoga.engine.ShadeGenerationAudit audit
+                    : engine.getShadeAuditHistory()) {
+                writer.write(audit.toCsv());
+                writer.newLine();
+            }
+        }
+
         exporter.exportSchedule(best, numVms);
         exporter.exportRsi(rsi);
         exporter.exportSummary(engine.getBestFitness(), bd, rsi, numTasks, numVms, runtimeMs);

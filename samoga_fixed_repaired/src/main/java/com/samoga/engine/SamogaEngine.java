@@ -75,6 +75,7 @@ public class SamogaEngine {
     private DecimalEncoder             bestIndividual;
     private double                     bestFitness = Double.MAX_VALUE;
     private final List<GenerationStats> history = new ArrayList<>();
+    private final List<ShadeGenerationAudit> shadeAuditHistory = new ArrayList<>();
 
     // -------------------------------------------------------------------------
     // Construction
@@ -122,8 +123,14 @@ public class SamogaEngine {
             double cr = shade.sampleCrossoverRate();
             double mr = shade.sampleMutationRate();
 
-            runGeneration(cr, mr, gen);
+            ShadeGenerationAudit audit =
+                    new ShadeGenerationAudit(gen, cr, mr, shade);
+
+            runGeneration(cr, mr, gen, audit);
             shade.commitGeneration();
+            audit.finish(shade);
+            shadeAuditHistory.add(audit);
+
             applyFairnessAging(gen);
             updateBest();
 
@@ -204,7 +211,9 @@ public class SamogaEngine {
     // Generation loop
     // -------------------------------------------------------------------------
 
-    private void runGeneration(double cr, double mr, int generation) {
+    private void runGeneration(
+            double cr, double mr, int generation,
+            ShadeGenerationAudit audit) {
         int eliteCount = (int)(config.populationSize * config.eliteRatio);
 
         // Sort population indices by fitness (ascending = better)
@@ -236,6 +245,8 @@ public class SamogaEngine {
 
             double offFitness = objective.evaluate(offspring);
             double parentFitness = fitness[p1];
+
+            audit.recordComparison(parentFitness, offFitness);
 
             // Greedy replacement: offspring replaces parent if better
             if (offFitness < parentFitness) {
@@ -388,6 +399,9 @@ public class SamogaEngine {
     public double              getBestFitness()  { return bestFitness;    }
     public DecimalEncoder      getBestIndividual(){ return bestIndividual; }
     public List<GenerationStats> getHistory()    { return history;        }
+    public List<ShadeGenerationAudit> getShadeAuditHistory() {
+        return java.util.Collections.unmodifiableList(shadeAuditHistory);
+    }
     public ShadeArchive        getShade()        { return shade;          }
 
     private void log(String msg) {
