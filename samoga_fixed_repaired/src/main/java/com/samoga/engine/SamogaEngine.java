@@ -35,6 +35,8 @@ public class SamogaEngine {
     public static class Config {
         public int    populationSize   = 100;
         public int    maxGenerations   = 500;
+        /** Zero disables the objective-evaluation budget. */
+        public long maxEvaluations = 0;
         public int    tournamentSize   = 3;
         public int    shadeArchiveSize = 10;
         public double eliteRatio       = 0.10;   // top 10% survive unchanged
@@ -86,6 +88,9 @@ public class SamogaEngine {
                         Config config) {
         if (numTasks <= 0 || numVms <= 0 || config.populationSize < 2
                 || config.maxGenerations < 0 || config.tournamentSize <= 0
+                || config.maxEvaluations < 0
+                || (config.maxEvaluations > 0
+                    && config.maxEvaluations < config.populationSize)
                 || config.shadeArchiveSize <= 0 || config.convergenceWindow <= 0
                 || !Double.isFinite(config.eliteRatio) || config.eliteRatio < 0 || config.eliteRatio >= 1)
             throw new IllegalArgumentException("Invalid problem dimensions or GA configuration");
@@ -120,6 +125,7 @@ public class SamogaEngine {
         Arrays.fill(recentBest, Double.MAX_VALUE);
 
         for (int gen = 0; gen < config.maxGenerations; gen++) {
+            if (budgetExhausted()) break;
             double cr = shade.sampleCrossoverRate();
             double mr = shade.sampleMutationRate();
 
@@ -201,9 +207,25 @@ public class SamogaEngine {
         }
     }
 
+    private long objectiveEvaluationCount = 0;
+
+    private boolean budgetExhausted() {
+        return config.maxEvaluations > 0
+                && objectiveEvaluationCount >= config.maxEvaluations;
+    }
+
+    private double evaluateCounted(DecimalEncoder individual) {
+        if (budgetExhausted()) {
+            throw new IllegalStateException("Objective-evaluation budget exhausted");
+        }
+        double result = objective.evaluate(individual);
+        objectiveEvaluationCount++;
+        return result;
+    }
+
     private void evaluateAll() {
         for (int i = 0; i < config.populationSize; i++) {
-            fitness[i] = objective.evaluate(population[i]);
+            fitness[i] = evaluateCounted(population[i]);
         }
     }
 
@@ -230,6 +252,13 @@ public class SamogaEngine {
 
         // Generate offspring for the rest
         for (int i = eliteCount; i < config.populationSize; i++) {
+            if (budgetExhausted()) {
+                for (int j = i; j < config.populationSize; j++) {
+                    newPop[j] = population[indices[j]].copy();
+                    newFit[j] = fitness[indices[j]];
+                }
+                break;
+            }
             // Tournament selection of two parents
             int p1 = tournamentSelect(indices);
             int p2 = tournamentSelect(indices);
@@ -243,7 +272,7 @@ public class SamogaEngine {
             offspring.mutate(mr);
             repairEligibility(offspring);
 
-            double offFitness = objective.evaluate(offspring);
+            double offFitness = evaluateCounted(offspring);
             double parentFitness = fitness[p1];
 
             audit.recordComparison(parentFitness, offFitness);
@@ -313,11 +342,12 @@ public class SamogaEngine {
             if (taskWaitGenerations[t] > config.starvationThreshold
                     && (eligibleVms == null || eligibleVms[t][rescueVm])) {
                 // Apply fairness multiplier: move to underloaded VM
+                if (budgetExhausted()) break;
                 bestIndividual.forceAssign(t, rescueVm);
                 taskWaitGenerations[t] = 0;
                 rescued++;
                 // Re-evaluate after rescue
-                bestFitness = objective.evaluate(bestIndividual);
+                bestFitness = evaluateCounted(bestIndividual);
             }
         }
 
@@ -402,6 +432,10 @@ public class SamogaEngine {
     public List<ShadeGenerationAudit> getShadeAuditHistory() {
         return java.util.Collections.unmodifiableList(shadeAuditHistory);
     }
+    public long getObjectiveEvaluationCount() {
+        return objectiveEvaluationCount;
+    }
+
     public ShadeArchive        getShade()        { return shade;          }
 
     private void log(String msg) {
