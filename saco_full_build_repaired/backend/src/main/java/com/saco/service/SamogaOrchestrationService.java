@@ -154,12 +154,32 @@ public class SamogaOrchestrationService {
                 .setVmMips(vmMips).setVmRamMb(vmRamMb)
                 .setVmStorageMb(vmStorageMb).setVmBwMbps(vmBwMbps);
 
+        // Apply the requested research objective weights.
+        if (req.weights != null) {
+            objective.setWeights(
+                req.weights.cpu,
+                req.weights.ram,
+                req.weights.storage,
+                req.weights.bandwidth,
+                req.weights.fairness
+            );
+        }
+
         com.samoga.engine.SamogaEngine.Config config =
             new com.samoga.engine.SamogaEngine.Config();
         config.maxGenerations = req.maxGenerations;
         config.populationSize = req.populationSize;
         config.verbose = false;
         config.seed = req.seed;
+
+        // Use the actual SAMOGA algorithm and evaluation budget.
+        config.algorithmMode =
+            com.samoga.engine.SamogaEngine.AlgorithmMode.valueOf(
+                req.algorithmMode.toUpperCase(java.util.Locale.ROOT)
+            );
+        config.maxEvaluations = req.maxEvaluations;
+        config.fixedCr = req.fixedCr;
+        config.fixedMr = req.fixedMr;
         if (req.capacityAware) config.eligibleVms = com.saco.execution.CapacitySupport.eligibility(req);
 
         com.samoga.engine.SamogaEngine engine =

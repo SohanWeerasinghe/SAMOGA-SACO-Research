@@ -8,12 +8,12 @@ export default defineConfig({
     proxy: {
       // Proxy all /api/* calls to Spring Boot so no CORS issues in dev
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8081',
         changeOrigin: false,
       },
       // WebSocket proxy
       '/ws': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8081',
         changeOrigin: false,
         ws: true,
       },

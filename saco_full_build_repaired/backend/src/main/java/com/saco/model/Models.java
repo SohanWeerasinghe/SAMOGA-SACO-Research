@@ -48,6 +48,22 @@ public class Models {
         public boolean capacityAware = false;
         public Long seed = null; // optional reproducible optimizer run
         public String mode = "async"; // "sync" | "async"
+
+        // Research experiment configuration
+        public String algorithmMode = "SHADE";
+        public long maxEvaluations = 0;
+        public double fixedCr = 0.50;
+        public double fixedMr = 0.05;
+        public ObjectiveWeights weights = new ObjectiveWeights();
+    }
+
+    /** Configurable objective weights; must sum to 1.0. */
+    public static class ObjectiveWeights {
+        public double cpu = 0.40;
+        public double ram = 0.20;
+        public double storage = 0.15;
+        public double bandwidth = 0.15;
+        public double fairness = 0.10;
     }
 
     // ─── Outbound: optimization results ──────────────────────────────────────
