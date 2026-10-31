@@ -56,6 +56,16 @@ public class SamogaRunner {
         int    maxGen    = Integer.parseInt(getArg(args, "--gen",   "300"));
         int    popSize   = Integer.parseInt(getArg(args, "--pop",   "100"));
         String outputDir = getArg(args, "--output", "output");
+        double makespanWeight = Double.parseDouble(
+                getArg(args, "--makespan-weight", "0.40"));
+
+        if (!Double.isFinite(makespanWeight)
+                || makespanWeight < 0.0
+                || makespanWeight > 1.0) {
+            throw new IllegalArgumentException(
+                    "--makespan-weight must be between 0.0 and 1.0");
+        }
+
 
         String algorithmArg = getArg(args, "--algorithm", "shade")
                 .trim().toLowerCase(java.util.Locale.ROOT);
@@ -147,7 +157,12 @@ public class SamogaRunner {
                 .setVmRamMb(vmRamMb)
                 .setVmStorageMb(vmStorageMb)
                 .setVmBwMbps(vmBwMbps)
-                .setWeights(0.40, 0.20, 0.15, 0.15, 0.10);
+                .setWeights(
+                        makespanWeight,
+                        (1.0 - makespanWeight) * (20.0 / 60.0),
+                        (1.0 - makespanWeight) * (15.0 / 60.0),
+                        (1.0 - makespanWeight) * (15.0 / 60.0),
+                        (1.0 - makespanWeight) * (10.0 / 60.0));
 
         // ---- 3. Run SAMOGA ----
         SamogaEngine.Config config = new SamogaEngine.Config();
@@ -158,6 +173,22 @@ public class SamogaRunner {
         config.fixedCr = fixedCr;
         config.fixedMr = fixedMr;
         config.maxEvaluations = evaluationBudget;
+
+        // Optional experimental control: retain the default behavior
+        // unless convergence stopping is explicitly disabled.
+        String disableConvergenceArg =
+                getArg(args, "--disable-convergence", "false");
+
+        if (!disableConvergenceArg.equalsIgnoreCase("true")
+                && !disableConvergenceArg.equalsIgnoreCase("false")) {
+            throw new IllegalArgumentException(
+                    "--disable-convergence must be true or false");
+        }
+
+        if (Boolean.parseBoolean(disableConvergenceArg)) {
+            config.convergenceWindow = maxGen + 1;
+        }
+
         config.verbose         = true;
         String seedArg = getArg(args, "--seed", "");
         config.seed = seedArg.isEmpty() ? null : Long.parseLong(seedArg);
