@@ -1,4 +1,10 @@
+import MultiSeedRunner from './MultiSeedRunner.jsx';
 import WorkloadManager, { validateWorkload } from './WorkloadManager.jsx';
+import {
+  migrateLegacyStorage,
+  getExperiments,
+  saveExperiment
+} from './researchStorage.js';
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import './research-studio.css';
@@ -97,18 +103,37 @@ export default function SacoConsole() {
   const addItem=(kind)=>update(r=>{const prefix=kind==='tasks'?'t':'vm';const used=new Set(r[kind].map(x=>x.id));let n=0;while(used.has(prefix+n))n++;r[kind].push({...r[kind][0],id:prefix+n});});
   const removeItem=(kind,index)=>update(r=>{if(r[kind].length>1)r[kind].splice(index,1);});
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        'saco.research.history.v1',
-        JSON.stringify(history)
-      );
-    } catch (error) {
-      console.warn('Could not persist experiment history:', error);
+    let active = true;
+
+    async function loadHistory() {
+      try {
+        await migrateLegacyStorage();
+
+        const records = await getExperiments();
+
+        if (active) {
+          setHistory(
+            records.sort((a,b) =>
+              new Date(b.at).getTime() -
+              new Date(a.at).getTime()
+            )
+          );
+        }
+      } catch (error) {
+        console.error('IndexedDB initialization failed:', error);
+      }
     }
-  }, [history]);
+
+    loadHistory();
+    return () => { active = false; };
+  }, []);
+
+
 
   useEffect(()=>{let active=true;api('/health').then(()=>active&&setHealth('online')).catch(()=>active&&setHealth('offline'));return()=>{active=false;};},[]);
-  useEffect(()=>{if(!jobId)return;let stopped=false,timer;async function poll(){try{const job=await api(`/jobs/${encodeURIComponent(jobId)}`);if(stopped)return;setStatus(job.status||'RUNNING');if(job.status==='COMPLETE'){const completed=await api(`/jobs/${encodeURIComponent(jobId)}/result`);if(stopped)return;if(!completed.metrics||!Array.isArray(completed.schedule))throw new Error('Result missing metrics or schedule.');setResult(completed);setHistory(h=>[{jobId,request:submitted,result:completed,at:new Date().toISOString()},...h].slice(0,100));setBusy(false);setPage('results');return;}if(job.status==='FAILED'||job.status==='NOT_FOUND')throw new Error(`Job ${job.status}. Check backend logs.`);timer=setTimeout(poll,1000);}catch(e){if(stopped)return;setError(e.message);setStatus('ERROR');setBusy(false);}}poll();return()=>{stopped=true;clearTimeout(timer);};},[jobId]);
+  useEffect(()=>{if(!jobId)return;let stopped=false,timer;async function poll(){try{const job=await api(`/jobs/${encodeURIComponent(jobId)}`);if(stopped)return;setStatus(job.status||'RUNNING');if(job.status==='COMPLETE'){const completed=await api(`/jobs/${encodeURIComponent(jobId)}/result`);if(stopped)return;if(!completed.metrics||!Array.isArray(completed.schedule))throw new Error('Result missing metrics or schedule.');setResult(completed);const record={jobId,request:submitted,result:completed,at:new Date().toISOString()};
+saveExperiment(record).catch(e=>console.error('Experiment persistence failed:',e));
+setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('results');return;}if(job.status==='FAILED'||job.status==='NOT_FOUND')throw new Error(`Job ${job.status}. Check backend logs.`);timer=setTimeout(poll,1000);}catch(e){if(stopped)return;setError(e.message);setStatus('ERROR');setBusy(false);}}poll();return()=>{stopped=true;clearTimeout(timer);};},[jobId]);
   async function run(){setError('');try{
       const workloadErrors = validateWorkload(request.tasks, request.vms);
       if (workloadErrors.length) {
@@ -221,8 +246,10 @@ export default function SacoConsole() {
         records.push(record);
 
         // Save each completed run immediately.
+        await saveExperiment(record);
+
         setHistory(previous =>
-          [record,...previous.filter(h=>h.jobId!==currentJobId)].slice(0,100)
+          [record,...previous.filter(h=>h.jobId!==currentJobId)]
         );
 
         setBatchProgress(
@@ -308,7 +335,7 @@ export default function SacoConsole() {
 
   const exec=result?.executionResult;
   const resourceData=useMemo(()=>exec?[{name:'CPU',value:exec.reservedCpuUtilization},{name:'RAM',value:exec.reservedRamUtilization},{name:'Storage',value:exec.reservedStorageUtilization},{name:'Bandwidth',value:exec.reservedBandwidthUtilization}].filter(d=>Number.isFinite(d.value)).map(d=>({...d,value:Math.round(d.value*10000)/100})):[],[exec]);
-  const nav=[['overview','Overview','overview'],['builder','Experiment builder','flask'],['results','Results & analysis','chart'],['history','Experiment history','chart'],['comparison','Comparison lab','chart'],['workloads','Workload manager','layers']];
+  const nav=[['overview','Overview','overview'],['builder','Experiment builder','flask'],['results','Results & analysis','chart'],['history','Experiment history','chart'],['comparison','Comparison lab','chart'],['workloads','Workload manager','layers'],['multiseed','Multi-seed experiments','chart']];
   return <div className="studio">
     <aside className="sidebar"><div className="brand"><div className="brand-mark"><Icon name="layers" size={24}/></div><div><strong>SACO<span> / Studio</span></strong><small>RESEARCH WORKSPACE</small></div></div><div className="nav-label">WORKSPACE</div><nav aria-label="Main navigation">{nav.map(([key,label,icon])=><button key={key} className={`nav-item ${page===key?'active':''}`} onClick={()=>setPage(key)}><Icon name={icon}/>{label}{page===key&&<Icon name="arrow" size={15}/>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-status"><span className={`live-dot ${health==='online'?'is-online':''}`}/><div><strong>{health==='online'?'Engine connected':health==='offline'?'Engine offline':'Checking engine'}</strong><small>Spring Boot · Research API</small></div></div><div className="sidebar-foot">SAMOGA–SACO · Research environment<br/>Synthetic sample data by default</div></div></aside>
     <div className="main-area"><header className="topbar"><div className="breadcrumb">Workspace <Icon name="arrow" size={14}/> <b>{nav.find(n=>n[0]===page)?.[1]}</b></div><div className="topbar-right"><span className="environment">LOCAL ENVIRONMENT</span><span className={`status-pill ${busy?'running':result?'complete':''}`}><span className="live-dot"/>{busy?status:result?'Latest run complete':'Ready to run'}</span></div></header>
@@ -443,7 +470,8 @@ export default function SacoConsole() {
         </section>
       </>}
 
-      {page==='workloads'&&
+      {page==='multiseed'&&<MultiSeedRunner request={request} disabled={busy || batchRunning}/>}
+{page==='workloads'&&
         <WorkloadManager
           request={request}
           onApply={applyWorkload}
