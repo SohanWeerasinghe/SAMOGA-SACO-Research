@@ -73,6 +73,10 @@ public class OptimizeController {
         if (req.vms == null || req.vms.isEmpty())
             return ResponseEntity.badRequest().body(Map.of("error", "vms list is empty"));
 
+        String validationError = validateResearchRequest(req);
+        if (validationError != null)
+            return ResponseEntity.badRequest().body(Map.of("error", validationError));
+
         if ("sync".equalsIgnoreCase(req.mode)) {
             OptimizeResponse result = orchestrationService.runSync(req);
             return ResponseEntity.ok(result);
@@ -85,6 +89,64 @@ public class OptimizeController {
                 "pollUrl", "/api/v1/jobs/" + jobId
             ));
         }
+    }
+
+    /**
+     * Validate research settings before starting a synchronous or asynchronous job.
+     * Prevents invalid experiments from reaching the SAMOGA engine.
+     */
+    private String validateResearchRequest(OptimizeRequest req) {
+        if (req.maxGenerations <= 0)
+            return "maxGenerations must be positive";
+
+        if (req.populationSize <= 0)
+            return "populationSize must be positive";
+
+        if (req.maxEvaluations < 0)
+            return "maxEvaluations cannot be negative";
+
+        if (req.maxEvaluations > 0 &&
+                req.maxEvaluations < req.populationSize)
+            return "maxEvaluations must be at least populationSize";
+
+        if (req.algorithmMode == null)
+            return "algorithmMode is required";
+
+        String algorithm = req.algorithmMode.toUpperCase(Locale.ROOT);
+
+        if (!Set.of("SHADE", "FIXED", "FITNESS_ADAPTIVE").contains(algorithm))
+            return "algorithmMode must be SHADE, FIXED or FITNESS_ADAPTIVE";
+
+        if (!Double.isFinite(req.fixedCr) ||
+                req.fixedCr < 0 || req.fixedCr > 1)
+            return "fixedCr must be between 0 and 1";
+
+        if (!Double.isFinite(req.fixedMr) ||
+                req.fixedMr < 0 || req.fixedMr > 1)
+            return "fixedMr must be between 0 and 1";
+
+        if (req.weights == null)
+            return "weights are required";
+
+        double[] weights = {
+            req.weights.cpu,
+            req.weights.ram,
+            req.weights.storage,
+            req.weights.bandwidth,
+            req.weights.fairness
+        };
+
+        double sum = 0;
+        for (double weight : weights) {
+            if (!Double.isFinite(weight) || weight < 0 || weight > 1)
+                return "Each objective weight must be finite and between 0 and 1";
+            sum += weight;
+        }
+
+        if (Math.abs(sum - 1.0) > 1e-9)
+            return "Objective weights must sum to 1.0";
+
+        return null;
     }
 
     // ─── Job lifecycle ────────────────────────────────────────────────────────

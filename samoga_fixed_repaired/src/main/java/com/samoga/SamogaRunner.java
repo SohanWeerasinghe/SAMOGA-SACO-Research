@@ -6,6 +6,7 @@ import com.samoga.engine.SamogaEngine;
 import com.samoga.metrics.GenerationStats;
 import com.samoga.metrics.MetricsExporter;
 import com.samoga.noise.StochasticNoiseInjector;
+import com.samoga.parser.AlibabaTraceParser;
 import com.samoga.parser.GoogleTraceParser;
 
 import java.util.List;
@@ -55,6 +56,16 @@ public class SamogaRunner {
         int    maxGen    = Integer.parseInt(getArg(args, "--gen",   "300"));
         int    popSize   = Integer.parseInt(getArg(args, "--pop",   "100"));
         String outputDir = getArg(args, "--output", "output");
+        double makespanWeight = Double.parseDouble(
+                getArg(args, "--makespan-weight", "0.40"));
+
+        if (!Double.isFinite(makespanWeight)
+                || makespanWeight < 0.0
+                || makespanWeight > 1.0) {
+            throw new IllegalArgumentException(
+                    "--makespan-weight must be between 0.0 and 1.0");
+        }
+
 
         String algorithmArg = getArg(args, "--algorithm", "shade")
                 .trim().toLowerCase(java.util.Locale.ROOT);
@@ -67,10 +78,13 @@ public class SamogaRunner {
             case "fixed":
                 algorithmMode = SamogaEngine.AlgorithmMode.FIXED;
                 break;
+            case "adaptive":
+                algorithmMode = SamogaEngine.AlgorithmMode.FITNESS_ADAPTIVE;
+                break;
             default:
                 throw new IllegalArgumentException(
                         "Unknown algorithm: " + algorithmArg
-                        + ". Use shade or fixed.");
+                        + ". Use shade, fixed, or adaptive.");
         }
 
         double fixedCr = Double.parseDouble(getArg(args, "--cr", "0.50"));
@@ -94,6 +108,29 @@ public class SamogaRunner {
             taskStorageMb = GoogleTraceParser.extractStorageMb(tasks);
             taskBwMbps    = GoogleTraceParser.extractBwMbps(tasks);
             taskLength    = GoogleTraceParser.extractLengthsMI(tasks);
+        } else if ("alibaba".equals(mode)) {
+            if (traceFile.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "--mode alibaba requires --file path/to/batch_task.csv");
+            }
+
+            long sampleSeed = Long.parseLong(
+                    getArg(args, "--sample-seed", "2026"));
+
+            System.out.println("Loading Alibaba 2018 batch tasks from: " + traceFile);
+            System.out.println("Alibaba sampling seed: " + sampleSeed);
+
+            AlibabaTraceParser parser = new AlibabaTraceParser();
+            List<AlibabaTraceParser.TaskSpec> tasks =
+                    parser.parse(java.nio.file.Path.of(traceFile), numTasks, sampleSeed);
+
+            numTasks = tasks.size();
+            taskMips = AlibabaTraceParser.extractMips(tasks);
+            taskRamMb = AlibabaTraceParser.extractRamMb(tasks);
+            taskStorageMb = AlibabaTraceParser.extractStorageMb(tasks);
+            taskBwMbps = AlibabaTraceParser.extractBwMbps(tasks);
+            taskLength = AlibabaTraceParser.extractLengthsMI(tasks);
+
         } else {
             System.out.println("Using synthetic workload...");
             taskMips      = syntheticMips(numTasks);
@@ -120,7 +157,12 @@ public class SamogaRunner {
                 .setVmRamMb(vmRamMb)
                 .setVmStorageMb(vmStorageMb)
                 .setVmBwMbps(vmBwMbps)
-                .setWeights(0.40, 0.20, 0.15, 0.15, 0.10);
+                .setWeights(
+                        makespanWeight,
+                        (1.0 - makespanWeight) * (20.0 / 60.0),
+                        (1.0 - makespanWeight) * (15.0 / 60.0),
+                        (1.0 - makespanWeight) * (15.0 / 60.0),
+                        (1.0 - makespanWeight) * (10.0 / 60.0));
 
         // ---- 3. Run SAMOGA ----
         SamogaEngine.Config config = new SamogaEngine.Config();
@@ -131,6 +173,22 @@ public class SamogaRunner {
         config.fixedCr = fixedCr;
         config.fixedMr = fixedMr;
         config.maxEvaluations = evaluationBudget;
+
+        // Optional experimental control: retain the default behavior
+        // unless convergence stopping is explicitly disabled.
+        String disableConvergenceArg =
+                getArg(args, "--disable-convergence", "false");
+
+        if (!disableConvergenceArg.equalsIgnoreCase("true")
+                && !disableConvergenceArg.equalsIgnoreCase("false")) {
+            throw new IllegalArgumentException(
+                    "--disable-convergence must be true or false");
+        }
+
+        if (Boolean.parseBoolean(disableConvergenceArg)) {
+            config.convergenceWindow = maxGen + 1;
+        }
+
         config.verbose         = true;
         String seedArg = getArg(args, "--seed", "");
         config.seed = seedArg.isEmpty() ? null : Long.parseLong(seedArg);

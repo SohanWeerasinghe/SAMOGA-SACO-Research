@@ -1,0 +1,23 @@
+{
+  "scenario": "memory-intensive-30t-10vm",
+  "generatorSeed": 26102,
+  "taskCount": 30,
+  "vmCount": 10,
+  "feasibleTasks": 30,
+  "optimizerAlgorithms": [
+    "SHADE",
+    "FIXED",
+    "FITNESS_ADAPTIVE"
+  ],
+  "recommendedPilotSeeds": [
+    701,
+    702,
+    703
+  ],
+  "recommendedMainSeedRange": [
+    701,
+    730
+  ],
+  "recommendedMaxEvaluations": 10000,
+  "note": "Synthetic deterministic workload; feasibility checks individual task-to-VM resource fit, not aggregate schedule feasibility."
+}
