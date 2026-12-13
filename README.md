@@ -32,6 +32,11 @@ python checks/run_checks.py
 
 The checks compile source, exercise canonical evaluator/RSI, parser, Min-Min, legacy service, capacity-aware service, reservation invariants, Python metrics, seeded benchmark repeatability and HTTP integration. A JDK is required for compilation; it is also required to rebuild with Maven.
 
+## Research experiments (SAMOGA)
+The thesis experiments run the SAMOGA jar directly, not through SACO. See `samoga_fixed_repaired/README.md` for the GA modes, the Alibaba 2018 workload model, the heterogeneous four-resource VM fleet with capacity constraints, and `scripts/run_inspection_fix_study.py`. Storage and bandwidth task demands are derived from RAM and CPU in the Alibaba parser, so they are proxies rather than trace measurements.
+
+Note: `backend/libs/samoga-framework-1.0.0.jar` is a copy of an earlier SAMOGA build. Rebuild and copy it (below) if SACO should use the current engine.
+
 ## Rebuild after later source changes
 Build SAMOGA, copy its JAR to SACO, then build SACO:
 ```bash
@@ -43,7 +48,7 @@ mvn clean package -DskipTests
 ```
 
 ## Implemented and limits
-capacityAware defaults false in the API for backward compatibility; the new console example explicitly enables it. Every task and VM needs explicit cpuCores; no inference from cpuRequest. Eligibility checks CPU/RAM fit per task. Impossible requests are declined before async submission. Initialization and mutation repair and the existing reassignment path respect eligibility. Final assignments undergo automatic reservation simulation. The optimizer metrics remain serial-objective metrics; execution metrics are returned separately.
+capacityAware defaults false in the API for backward compatibility; the new console example explicitly enables it. Every task and VM needs explicit cpuCores; no inference from cpuRequest. Eligibility checks that each task fits the VM on all four resources (CPU cores, RAM, storage, bandwidth), and concurrent reservations are checked over time. Impossible requests are declined before async submission. Initialization and mutation repair and the existing reassignment path respect eligibility. Final assignments undergo automatic reservation simulation. The optimizer metrics remain serial-objective metrics; execution metrics are returned separately.
 
 The validator retains fixed MI/MIPS durations even when tasks overlap. CPU/RAM utilization describes simulated reservations, not measured hardware utilization. Arrival times affect execution simulation, not optimizer fitness. No starvation guarantee, CPU-sharing model, dynamic capacity, live cluster deployment or software novelty is established. Reported capacityViolations is not an independent audit counter; tests separately inspect overlapping resource reservations.
 

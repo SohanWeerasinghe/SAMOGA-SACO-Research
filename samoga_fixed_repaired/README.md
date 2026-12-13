@@ -1,200 +1,110 @@
 # SAMOGA Framework v1.0.0
 
-**Self-Adaptive Multi-Objective Genetic Algorithm for Cloud Task Scheduling**
+**Self-adaptive genetic algorithm for four-resource cloud task-to-VM scheduling**
 
-A research framework that bridges the *Deployment Reality Gap* — the first unified system to combine four-resource co-optimization, SHADE self-adaptive feedback, and stochastic uncertainty tracking into a single CloudSim Plus plugin.
+SAMOGA is the research core of this project. It assigns independent tasks to
+VMs with a genetic algorithm and compares three ways of setting the crossover
+rate (CR) and mutation rate (MR):
 
----
+| Mode (`--algorithm`) | How CR/MR are set |
+|---|---|
+| `shade` | Success-history adaptation (SHADE/SHAGA style). Each offspring samples its own CR from N(μ, 0.1) and MR from Cauchy(μ, 0.1), with μ taken from a random slot of an H=10 memory. When an offspring beats its parent, the CR/MR it used are recorded with the improvement; at the end of the generation one memory slot is set to the improvement-weighted Lehmer mean of those values. |
+| `fixed` | CR = 0.50, MR = 0.05 (configurable with `--cr`, `--mr`). |
+| `adaptive` | Fitness-adaptive rule (Srinivas & Patnaik style), CR in [0.50, 0.90], MR in [0.01, 0.10]. |
 
-## Architecture
+All modes share the same GA: decimal task→VM encoding, 10% elitism, tournament
+selection (k=3), uniform crossover, per-gene mutation, greedy parent
+replacement, and a fairness-aging step. Runs are reproducible from `--seed`, and
+`--budget` caps the number of objective evaluations identically for all modes.
+
+## Workload and resource model
+
+* **Alibaba 2018 batch tasks** (`--mode alibaba --file batch_task.csv`):
+  single-instance, terminated tasks, sampled reproducibly with `--sample-seed`.
+  CPU cores, memory and duration come from the trace. Length (MI) is
+  cores × 1000 MIPS × duration. RAM is plan_mem × 128 GB.
+  **Storage and bandwidth are not in the trace**: they are currently derived as
+  `storage = 500 MB + 0.5 × RAM` and `bandwidth = 10 Mbps + 100 × cores`, so
+  they are not independent of RAM and CPU. Treat them as modelling proxies.
+* **Synthetic** (`--mode synthetic`) and legacy Google `task_events`
+  (`--mode trace`) inputs are also supported.
+
+### Capacity constraints and heterogeneous VMs
+
+With `--vm-profile heterogeneous` (the default in Alibaba mode) the fleet uses
+three VM types, assigned with the same seeded draw as the VM speeds in earlier
+experiments:
+
+| Type | MIPS | Cores | RAM | Storage | Bandwidth |
+|---|---|---|---|---|---|
+| standard | 1000 | 1 | 2 GiB | 25 GiB | 500 Mbps |
+| high-cpu | 2000 | 2 | 4 GiB | 50 GiB | 1 Gbps |
+| compute-optimized | 4000 | 4 | 8 GiB | 100 GiB | 2 Gbps |
+
+A task may only be placed on a VM that has at least its demand in **all four
+resources** (CPU cores, RAM, storage, bandwidth), the same per-task rule SACO
+uses. The engine enforces this by repair: a gene pointing at an ineligible VM is
+moved to a random eligible VM before evaluation, so every evaluated schedule is
+feasible. A task that fits no VM stops the run with an `INFEASIBLE` error.
+Because tasks on a VM run one after another in this model, per-task fit is the
+whole capacity condition; the total RAM/storage/bandwidth assigned to a VM is a
+balance objective, measured relative to the VM's capacity.
+
+`--vm-profile legacy` restores the earlier fleet (32 GB RAM, 1 TB storage and
+10 Gbps on every VM, no capacity check) and reproduces earlier results exactly.
+`--capacity true|false` turns the check on or off independently.
+
+### Objective (lower is better)
 
 ```
-samoga/
-├── pom.xml                              Maven build (CloudSim Plus 7.3.2)
-│
-├── src/main/java/com/samoga/
-│   ├── SamogaRunner.java                ← Main entry point (standalone mode)
-│   │
-│   ├── encoder/
-│   │   └── DecimalEncoder.java          ← O(N) schedule representation
-│   │                                       Task→VM as int[], not binary matrix
-│   ├── engine/
-│   │   ├── SamogaEngine.java            ← Core GA loop + SHADE integration
-│   │   ├── ShadeArchive.java            ← Self-adaptive CR/MR parameter history
-│   │   └── MultiResourceObjective.java  ← 4-resource objective (CPU+RAM+Stor+BW)
-│   │
-│   ├── broker/
-│   │   └── SamogaBroker.java            ← CloudSim DatacenterBroker extension
-│   │
-│   ├── parser/
-│   │   └── GoogleTraceParser.java       ← Google Cluster Traces v3 preprocessor
-│   │
-│   ├── noise/
-│   │   └── StochasticNoiseInjector.java ← ±10% MIPS variance + RSI measurement
-│   │
-│   └── metrics/
-│       ├── GenerationStats.java         ← Per-generation data record
-│       └── MetricsExporter.java         ← CSV export for Python visualization
-│
-└── scripts/
-    └── visualize.py                     ← Dashboard: convergence, heatmap, RSI
+F = 0.40 × normalised makespan
+  + 0.20 × RAM load CV + 0.15 × storage load CV + 0.15 × bandwidth load CV
+  + 0.10 × (1 − Jain fairness of task counts)
 ```
 
----
+Makespan is normalised by a lower bound (total MI / total MIPS); the CV terms
+can exceed 1. `--makespan-weight` changes the first weight and rescales the
+rest. RSI (`1 − σ/μ` of fitness under ±10% duration noise, 30 trials) is
+reported for the final schedule.
 
-## What's Novel
+## Running
 
-| Feature | SAMOGA | Most Literature |
-|---|---|---|
-| CPU optimization | ✓ | ✓ |
-| RAM optimization | ✓ | Partial |
-| Storage optimization | ✓ | ✗ |
-| Bandwidth optimization | ✓ | ✗ |
-| Self-adaptive parameters (SHADE) | ✓ | ✗ |
-| Schedule stability metric (RSI) | ✓ | ✗ |
-| O(N) memory representation | ✓ | ✗ (binary O(N×M)) |
-| Google Traces v3 scale (400K tasks) | ✓ | Rarely |
-
----
-
-## Quick Start
-
-### Standalone (no CloudSim needed)
 ```bash
-# Build
-mvn clean package -q
+mvn clean package -DskipTests
 
-# Run synthetic workload (5000 tasks, 50 VMs)
-java -jar target/samoga-framework-1.0.0.jar \
-     --mode synthetic --tasks 5000 --vms 50 --gen 300
+# One Alibaba run (heterogeneous VMs, capacity enforced)
+java -cp target/samoga-framework-1.0.0.jar com.samoga.SamogaRunner \
+  --mode alibaba --file ../../datasets/alibaba-2018/batch_task.csv \
+  --tasks 1000 --vms 10 --pop 20 --gen 650 --budget 10000 \
+  --disable-convergence true --algorithm shade --seed 1 --sample-seed 2026 \
+  --task-cache /tmp/alibaba-1000.csv --output output/
 
-# Run with Google Cluster Traces v3
-java -jar target/samoga-framework-1.0.0.jar \
-     --mode trace --file task_events_part000.csv \
-     --tasks 50000 --vms 200 --gen 500
+# 30-seed comparison of all three modes with paired tests
+python3 scripts/run_inspection_fix_study.py --tasks 1000 --seeds 30 \
+  --budget 10000 --generations 650 --vm-profile heterogeneous \
+  --output ../experiments/<new-folder>
 ```
 
-### Visualize results
-```bash
-pip install matplotlib pandas numpy
-python scripts/visualize.py output/
-# → output/samoga_dashboard.png
-```
+The study script refuses to overwrite an existing folder, checks that every run
+used exactly the budget and has zero capacity violations, and writes
+`results.csv`, `aggregate.csv` and `paired_tests.csv` (paired t-test and
+Wilcoxon signed-rank, Holm-corrected per metric).
 
-### CloudSim Plus integration
-```java
-CloudSimPlus sim = new CloudSimPlus();
+Tests: `mvn test` (`AlibabaTraceSmokeTest` reads the full trace and is slow;
+skip it with `-Dtest='!AlibabaTraceSmokeTest'`).
 
-SamogaBroker broker = new SamogaBroker(sim);
+## Known limitations
 
-SamogaEngine.Config cfg = new SamogaEngine.Config();
-cfg.maxGenerations = 500;
-cfg.populationSize = 100;
-broker.setEngineConfig(cfg)
-      .setMeasureRsi(true)
-      .setNoiseLevel(0.10);
+* Storage and bandwidth demands are derived from RAM and CPU (see above), so
+  in practice the storage and bandwidth constraints never exclude a VM that the
+  RAM and CPU constraints allow.
+* Independent tasks only: Alibaba DAG dependencies and arrival times are not
+  modelled by the GA objective.
+* The fairness-aging step evaluates a candidate (one unit of budget each time
+  it fires) and keeps it only if it is no worse than the current best.
+* The comparison set is fixed-rate GA and fitness-adaptive GA. Min-Min
+  (`benchmark/AlibabaBaselineRunner`) exists but is not part of the main study.
 
-broker.submitVmList(vms);
-broker.submitCloudletList(cloudlets);
-sim.start();
-
-System.out.println("RSI: " + broker.getRsiResult());
-```
-
----
-
-## Components
-
-### 1. DecimalEncoder — O(N) Schedule Representation
-
-Replaces binary O(N×M) matrices with a single `int[N]` array where `chromosome[taskId] = vmId`.
-
-| Scale | Binary matrix | Decimal encoder | Reduction |
-|---|---|---|---|
-| 1,000 tasks × 100 VMs | 400 KB | 4 KB | **100×** |
-| 50,000 tasks × 500 VMs | 100 MB | 200 KB | **500×** |
-| 400,000 tasks × 500 VMs | 800 MB | 1.6 MB | **500×** |
-
-### 2. ShadeArchive — Self-Adaptive Parameters
-
-Implements the SHADE history mechanism (Tanabe & Fukunaga, IEEE CEC 2013) adapted for GA crossover rate (CR) and mutation rate (MR):
-
-- CR sampled from `N(μCR, 0.1)` — Gaussian, stable
-- MR sampled from `C(μMR, 0.1)` — Cauchy, allows occasional large jumps
-- Archive updated via weighted Lehmer mean of successful parameters
-- Archive size H=10 is typically sufficient; larger H = more conservative adaptation
-
-### 3. MultiResourceObjective — Four-Resource Co-Optimization
-
-```
-F = 0.40 × norm_makespan
-  + 0.20 × RAM_CV
-  + 0.15 × Storage_CV
-  + 0.15 × BW_CV
-  + 0.10 × Fairness_Penalty
-```
-
-All sub-objectives normalized to [0,1]. Fairness penalty uses Jain's Fairness Index.
-Weights are configurable per experiment via `setWeights(cpu, ram, storage, bw, fairness)`.
-
-### 4. StochasticNoiseInjector — Rolling Stability Index
-
-```
-RSI = 1 - σ(F_noisy) / μ(F_noisy)
-```
-
-RSI ≥ 0.90 = robust schedule. RSI < 0.85 = "paper-optimal but deployment-fragile."
-Noise modes: Uniform, Gaussian, Spike (for bursty-neighbour simulation).
-
-### 5. GoogleTraceParser — Google Cluster Traces v3
-
-Downloads: https://github.com/google/cluster-data/blob/master/ClusterData2019.md
-
-Reads `task_events/*.csv.gz`, extracts SUBMIT events, scales normalized resource fractions to
-absolute MIPS/MB/Mbps values using configurable machine capacity constants.
-
----
-
-## Experimental Setup (for your paper)
-
-### Baselines to compare against
-1. **Min-Min** — classic greedy (assign each task to VM that finishes it earliest)
-2. **Max-Min** — prioritize longest tasks first
-3. **HEFT** — Heterogeneous Earliest Finish Time
-4. **Standard GA** — same GA without SHADE (fixed CR=0.5, MR=0.05)
-5. **MOEA/D or NSGA-II** — if you want Pareto-front comparison
-
-### Metrics to report
-- Makespan (seconds)
-- Resource utilization balance (CV for CPU, RAM, Storage, BW)
-- Jain's Fairness Index
-- Rolling Stability Index (RSI) under ±10% noise
-- Convergence speed (generations to within 5% of best)
-- Memory footprint at scale
-
-### Scale experiments
-- 1K, 5K, 10K, 50K, 100K tasks (justify subset selection from 400K trace)
-- 10, 50, 100, 200 VMs
-
----
-
-## Citation
-
-If you use this framework in a publication:
-```bibtex
-@software{samoga2026,
-  title   = {SAMOGA: Self-Adaptive Multi-Objective GA for Cloud Scheduling},
-  year    = {2026},
-  note    = {Research Tier — CloudSim Plus Plugin}
-}
-```
-
-SHADE algorithm basis:
-```bibtex
-@inproceedings{tanabe2013,
-  author    = {Tanabe, Ryoji and Fukunaga, Alex},
-  title     = {Success-history based parameter adaptation for Differential Evolution},
-  booktitle = {IEEE Congress on Evolutionary Computation},
-  year      = {2013}
-}
-```
+SHADE basis: R. Tanabe and A. Fukunaga, "Success-history based parameter
+adaptation for Differential Evolution," IEEE CEC 2013. SHAGA: V. Stanovov,
+S. Akhmedova and E. Semenkin, success-history adaptive GA, 2019.
