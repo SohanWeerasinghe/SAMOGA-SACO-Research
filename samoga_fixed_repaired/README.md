@@ -23,9 +23,15 @@ replacement, and a fairness-aging step. Runs are reproducible from `--seed`, and
   single-instance, terminated tasks, sampled reproducibly with `--sample-seed`.
   CPU cores, memory and duration come from the trace. Length (MI) is
   cores × 1000 MIPS × duration. RAM is plan_mem × 128 GB.
-  **Storage and bandwidth are not in the trace**: they are currently derived as
-  `storage = 500 MB + 0.5 × RAM` and `bandwidth = 10 Mbps + 100 × cores`, so
-  they are not independent of RAM and CPU. Treat them as modelling proxies.
+  **Storage and bandwidth are not in the trace.** By default
+  (`--resource-model lognormal`) they are drawn independently of RAM, CPU and
+  each other: storage ~ LogNormal(median 2,048 MB, σ = 1.0) clamped to
+  [100 MB, 100 GiB], bandwidth ~ LogNormal(median 100 Mbps, σ = 1.0) clamped to
+  [1, 1,000 Mbps] (`parser/ResourceDemandModel.java`). Each task's values depend
+  only on its trace row and `--resource-seed` (default 2026), never on the GA
+  seed. These distributions are modelling assumptions, not measurements.
+  `--resource-model proxy` restores the earlier derived values
+  (`storage = 500 MB + 0.5 × RAM`, `bandwidth = 10 Mbps + 100 × cores`).
 * **Synthetic** (`--mode synthetic`) and legacy Google `task_events`
   (`--mode trace`) inputs are also supported.
 
@@ -95,9 +101,9 @@ skip it with `-Dtest='!AlibabaTraceSmokeTest'`).
 
 ## Known limitations
 
-* Storage and bandwidth demands are derived from RAM and CPU (see above), so
-  in practice the storage and bandwidth constraints never exclude a VM that the
-  RAM and CPU constraints allow.
+* Storage and bandwidth demands are assumed distributions (see above). With the
+  older `proxy` model they are derived from RAM and CPU, and the storage and
+  bandwidth constraints never exclude a VM that the RAM and CPU constraints allow.
 * Independent tasks only: Alibaba DAG dependencies and arrival times are not
   modelled by the GA objective.
 * The fairness-aging step evaluates a candidate (one unit of budget each time

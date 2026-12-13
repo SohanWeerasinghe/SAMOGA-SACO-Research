@@ -140,6 +140,26 @@ public class SamogaRunner {
             taskLength = AlibabaTraceParser.extractLengthsMI(tasks);
             taskCores = tasks.stream().mapToDouble(t -> t.cpuCores).toArray();
 
+            // Storage/bandwidth are not in the trace. Default: independent seeded
+            // log-normal draws (ResourceDemandModel). "proxy" restores the earlier
+            // RAM/CPU-derived values for reproducing old experiments.
+            String resourceModel = getArg(args, "--resource-model", "lognormal")
+                    .trim().toLowerCase(java.util.Locale.ROOT);
+            if ("lognormal".equals(resourceModel)) {
+                long resourceSeed = Long.parseLong(getArg(args, "--resource-seed", "2026"));
+                for (int t = 0; t < numTasks; t++) {
+                    long row = tasks.get(t).sourceRow;
+                    taskStorageMb[t] = com.samoga.parser.ResourceDemandModel.storageMb(row, resourceSeed);
+                    taskBwMbps[t] = com.samoga.parser.ResourceDemandModel.bandwidthMbps(row, resourceSeed);
+                }
+                System.out.println("Resource model: lognormal | "
+                        + com.samoga.parser.ResourceDemandModel.describe(resourceSeed));
+            } else if ("proxy".equals(resourceModel)) {
+                System.out.println("Resource model: proxy (storage and bandwidth derived from RAM and CPU)");
+            } else {
+                throw new IllegalArgumentException("--resource-model must be lognormal or proxy");
+            }
+
         } else {
             System.out.println("Using synthetic workload...");
             taskMips      = syntheticMips(numTasks);
