@@ -223,6 +223,17 @@ public class SamogaRunner {
         config.maxEvaluations = evaluationBudget;
         config.eligibleVms = eligibleVms;
 
+        // Ablation switch: --fairness-aging false disables the fairness-aging
+        // step (the same for every algorithm) by making the starvation
+        // threshold unreachable.
+        String fairnessArg = getArg(args, "--fairness-aging", "true");
+        if (!fairnessArg.equalsIgnoreCase("true") && !fairnessArg.equalsIgnoreCase("false"))
+            throw new IllegalArgumentException("--fairness-aging must be true or false");
+        if (!Boolean.parseBoolean(fairnessArg)) {
+            config.starvationThreshold = Integer.MAX_VALUE;
+        }
+        System.out.println("Fairness aging: " + (Boolean.parseBoolean(fairnessArg) ? "on" : "off"));
+
         // Optional experimental control: retain the default behavior
         // unless convergence stopping is explicitly disabled.
         String disableConvergenceArg =

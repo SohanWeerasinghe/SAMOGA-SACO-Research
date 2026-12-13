@@ -49,6 +49,7 @@ def run_one(algorithm, seed, args, output_root, cache):
         "--disable-convergence", "true",
         "--sample-seed", str(args.sample_seed), "--seed", str(seed),
         "--vm-profile", args.vm_profile, "--capacity", args.capacity,
+        "--fairness-aging", args.fairness_aging,
         "--task-cache", str(cache), "--output", str(folder),
     ]
     result = subprocess.run(command, cwd=PROJECT, text=True,
@@ -239,6 +240,7 @@ def main():
     p.add_argument("--sample-seed", type=int, default=2026)
     p.add_argument("--vm-profile", choices=("heterogeneous", "legacy"), default="heterogeneous")
     p.add_argument("--capacity", choices=("true", "false"), default=None)
+    p.add_argument("--fairness-aging", choices=("true", "false"), default="true")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--output", required=True)
     args = p.parse_args()
