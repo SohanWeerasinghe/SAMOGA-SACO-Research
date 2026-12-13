@@ -133,4 +133,42 @@ class AlibabaTraceParserTest {
                 AlibabaTraceParser.extractLengthsMI(tasks)
         );
     }
+
+    @Test
+    void cachedSampleIsIdenticalToFreshParse() throws IOException {
+        Path file = createCsv(
+                "t1,1,j_1,1,Terminated,100,110,50,0.2",
+                "t2,1,j_1,1,Terminated,100,137,30,1.7",
+                "t3,1,j_2,1,Terminated,5,9,250,3.33",
+                "t4,1,j_3,1,Terminated,7,70,95,0.01",
+                "t5,1,j_3,1,Terminated,1,2,100,2.5");
+        Path cache = tempDir.resolve("cache/sample.csv");
+        AlibabaTraceParser parser = new AlibabaTraceParser();
+
+        List<AlibabaTraceParser.TaskSpec> fresh = parser.parse(file, 3, 9L);
+        List<AlibabaTraceParser.TaskSpec> first = parser.parseWithCache(file, 3, 9L, cache);
+        assertTrue(Files.isRegularFile(cache));
+        List<AlibabaTraceParser.TaskSpec> cached = parser.parseWithCache(file, 3, 9L, cache);
+
+        for (List<AlibabaTraceParser.TaskSpec> other : List.of(first, cached)) {
+            assertEquals(fresh.size(), other.size());
+            for (int i = 0; i < fresh.size(); i++) {
+                AlibabaTraceParser.TaskSpec a = fresh.get(i), b = other.get(i);
+                assertEquals(a.taskName, b.taskName);
+                assertEquals(a.sourceRow, b.sourceRow);
+                assertEquals(a.cpuCores, b.cpuCores, 0.0);
+                assertEquals(a.ramMb, b.ramMb, 0.0);
+                assertEquals(a.storageMb, b.storageMb, 0.0);
+                assertEquals(a.bwMbps, b.bwMbps, 0.0);
+                assertEquals(a.lengthMI, b.lengthMI);
+            }
+        }
+
+        // A different sample seed must not reuse the cache.
+        List<AlibabaTraceParser.TaskSpec> otherSeed = parser.parseWithCache(file, 3, 10L, cache);
+        List<AlibabaTraceParser.TaskSpec> otherFresh = parser.parse(file, 3, 10L);
+        for (int i = 0; i < 3; i++) {
+            assertEquals(otherFresh.get(i).sourceRow, otherSeed.get(i).sourceRow);
+        }
+    }
 }
