@@ -401,12 +401,16 @@ public class SamogaEngine {
     // -------------------------------------------------------------------------
 
     /**
-     * Aging credit mechanism: tasks that have been unassigned or stuck on the
-     * same overloaded VM for too long get forcibly relocated to an underloaded VM.
+     * Aging credit mechanism: tasks that have stayed on an overloaded VM (by
+     * task count) for more than {@code config.starvationThreshold} generations
+     * in the current best schedule are moved to an underloaded VM.
      *
-     * <p>Tracks per-task wait time in {@code taskWaitGenerations}. When a task
-     * exceeds {@code config.starvationThreshold} gens on its current VM, the
-     * best individual's assignment is perturbed via a fitness-multiplied credit.
+     * <p>The moves are applied to a <em>copy</em> of the best schedule, which is
+     * evaluated once (one unit of the evaluation budget). The copy replaces the
+     * best schedule only if its fitness is no worse, so this step can never make
+     * the reported best solution worse than one already found. Wait counters of
+     * the moved tasks are reset either way, so a rejected rescue is not retried
+     * every generation.
      */
     private void applyFairnessAging(int currentGen) {
         if (bestIndividual == null) return;
@@ -431,9 +435,9 @@ public class SamogaEngine {
         for (int v = 0; v < numVms; v++) {
             if (underloaded[v]) { rescueVm = v; break; }
         }
-        if (rescueVm < 0) return;  // perfectly balanced, nothing to do
+        if (rescueVm < 0) return;  // no underloaded VM, nothing to do
 
-        // Rescue starving tasks (on overloaded VMs for too long)
+        DecimalEncoder candidate = null;
         int rescued = 0;
         for (int t = 0; t < numTasks; t++) {
             int currentVm = bestIndividual.getVmForTask(t);
@@ -445,21 +449,38 @@ public class SamogaEngine {
 
             if (taskWaitGenerations[t] > config.starvationThreshold
                     && (eligibleVms == null || eligibleVms[t][rescueVm])) {
-                // Apply fairness multiplier: move to underloaded VM
-                if (budgetExhausted()) break;
-                bestIndividual.forceAssign(t, rescueVm);
+                if (candidate == null) candidate = bestIndividual.copy();
+                candidate.forceAssign(t, rescueVm);
                 taskWaitGenerations[t] = 0;
                 rescued++;
-                // Re-evaluate after rescue
-                bestFitness = evaluateCounted(bestIndividual);
             }
         }
 
-        if (rescued > 0) {
-            log(String.format("  [Fairness] Rescued %d starving tasks to VM %d at gen %d",
-                    rescued, rescueVm, currentGen));
+        if (candidate == null || budgetExhausted()) return;
+
+        double candidateFitness = evaluateCounted(candidate);
+        boolean accepted = candidateFitness <= bestFitness;
+        if (accepted) {
+            bestIndividual = candidate;
+            bestFitness = candidateFitness;
         }
+        fairnessRescueAttempts++;
+        if (accepted) fairnessRescuesAccepted++;
+
+        log(String.format(
+                "  [Fairness] Gen %d: moved %d starving tasks to VM %d -> %s (F=%.6f)",
+                currentGen, rescued, rescueVm,
+                accepted ? "accepted" : "rejected, best kept", candidateFitness));
     }
+
+    private int fairnessRescueAttempts = 0;
+    private int fairnessRescuesAccepted = 0;
+
+    /** Number of fairness-aging candidates evaluated (each costs one evaluation). */
+    public int getFairnessRescueAttempts() { return fairnessRescueAttempts; }
+
+    /** Number of fairness-aging candidates that were no worse and replaced the best. */
+    public int getFairnessRescuesAccepted() { return fairnessRescuesAccepted; }
 
     // -------------------------------------------------------------------------
     // Convergence & bookkeeping
