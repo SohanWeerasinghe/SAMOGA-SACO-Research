@@ -6,8 +6,10 @@ import com.samoga.encoder.DecimalEncoder;
  * Canonical scalarized schedule evaluator. Tasks execute serially on each VM.
  * CPU time is task length (MI) / VM capacity (MIPS). taskMips is retained for
  * source compatibility, but is not an execution-time input in this model.
- * Other resource terms are CVs of summed assigned demands, not capacity or
- * simultaneous-usage constraints. Fairness means task-count balance across VMs.
+ * Other resource terms are CVs of summed assigned demands (optionally divided
+ * by VM capacity for heterogeneous fleets). Capacity feasibility is enforced
+ * separately, by restricting which VMs a task may be assigned to
+ * ({@link com.samoga.engine.CapacityModel}). Fairness means task-count balance across VMs.
  * Lower is better; normalized makespan and CVs can exceed one.
  */
 public class CompositeFitnessMetric {
@@ -113,7 +115,36 @@ public class CompositeFitnessMetric {
             double[] taskRamMb, double[] taskStorageMb, double[] taskBwMbps,
             long[] taskLength, double[] vmMips, int numVms, double[] executionScales,
             double wCpu, double wRam, double wSto, double wBw, double wFair) {
+        return computeDetailed(chromosome, taskRamMb, taskStorageMb, taskBwMbps,
+                taskLength, vmMips, numVms, executionScales, null, null, null,
+                wCpu, wRam, wSto, wBw, wFair);
+    }
+
+    /**
+     * As above. When the three VM capacity arrays are given (heterogeneous VMs),
+     * the RAM/storage/bandwidth balance terms are the CV of each VM's assigned
+     * demand <em>divided by its capacity</em>, so a VM twice as large is expected
+     * to carry twice the load. With equal capacities this is mathematically the
+     * same CV as the raw one. Pass null to use raw assigned demand.
+     */
+    public static FitnessBreakdown computeDetailed(int[] chromosome,
+            double[] taskRamMb, double[] taskStorageMb, double[] taskBwMbps,
+            long[] taskLength, double[] vmMips, int numVms, double[] executionScales,
+            double[] vmRamCap, double[] vmStorageCap, double[] vmBwCap,
+            double wCpu, double wRam, double wSto, double wBw, double wFair) {
         validateWeights(wCpu, wRam, wSto, wBw, wFair);
+        boolean normalize = vmRamCap != null || vmStorageCap != null || vmBwCap != null;
+        if (normalize) {
+            if (vmRamCap == null || vmStorageCap == null || vmBwCap == null
+                    || vmRamCap.length != numVms || vmStorageCap.length != numVms
+                    || vmBwCap.length != numVms)
+                throw new IllegalArgumentException("All three VM capacity arrays must match numVms");
+            for (int v = 0; v < numVms; v++)
+                if (!(vmRamCap[v] > 0) || !(vmStorageCap[v] > 0) || !(vmBwCap[v] > 0)
+                        || !Double.isFinite(vmRamCap[v]) || !Double.isFinite(vmStorageCap[v])
+                        || !Double.isFinite(vmBwCap[v]))
+                    throw new IllegalArgumentException("VM capacities must be finite and positive");
+        }
         int n = chromosome.length;
         if (numVms <= 0 || vmMips.length != numVms || taskLength.length != n
                 || taskRamMb.length != n || taskStorageMb.length != n || taskBwMbps.length != n
@@ -141,6 +172,14 @@ public class CompositeFitnessMetric {
             vmRamLoad[vm] += taskRamMb[t];
             vmStoLoad[vm] += taskStorageMb[t];
             vmBwLoad[vm]  += taskBwMbps[t];
+        }
+
+        if (normalize) {
+            for (int v = 0; v < numVms; v++) {
+                vmRamLoad[v] /= vmRamCap[v];
+                vmStoLoad[v] /= vmStorageCap[v];
+                vmBwLoad[v]  /= vmBwCap[v];
+            }
         }
 
         // Sub-objectives

@@ -3,8 +3,13 @@ package com.samoga.engine;
 import com.samoga.encoder.DecimalEncoder;
 
 /** Optimizer facade for the canonical serial-execution evaluator.
- * VM RAM/storage/bandwidth capacities and task MIPS are retained as metadata.
- * This objective balances assigned demand; it does not enforce capacity feasibility.
+ *
+ * <p>This objective scores balance; it does not itself reject infeasible
+ * schedules. Capacity feasibility (CPU cores, RAM, storage, bandwidth) is
+ * enforced by {@link CapacityModel}: the engine only assigns a task to a VM
+ * that can hold it ({@code Config.eligibleVms}). When
+ * {@link #setCapacityNormalizedBalance(boolean)} is on, the RAM/storage/bandwidth
+ * balance terms use load divided by VM capacity (for heterogeneous VMs).
  */
 public class MultiResourceObjective {
 
@@ -32,6 +37,7 @@ public class MultiResourceObjective {
 
     private final int numVms;
     private final int numTasks;
+    private boolean capacityNormalizedBalance = false;
 
     /**
      * @param numTasks number of tasks / cloudlets
@@ -64,6 +70,9 @@ public class MultiResourceObjective {
         return com.samoga.metrics.evaluators.CompositeFitnessMetric.computeDetailed(
                 enc.getChromosome(), taskRamMb, taskStorageMb, taskBwMbps,
                 taskLength, vmMips, numVms, executionScales,
+                capacityNormalizedBalance ? vmRamMb : null,
+                capacityNormalizedBalance ? vmStorageMb : null,
+                capacityNormalizedBalance ? vmBwMbps : null,
                 wCpu, wRam, wStorage, wBandwidth, wFairness);
     }
 
@@ -78,6 +87,9 @@ public class MultiResourceObjective {
         return com.samoga.metrics.evaluators.RollingStabilityIndex.compute(
                 enc.getChromosome(), taskRamMb, taskStorageMb, taskBwMbps,
                 taskLength, vmMips, numVms, noise, trials, seed,
+                capacityNormalizedBalance ? vmRamMb : null,
+                capacityNormalizedBalance ? vmStorageMb : null,
+                capacityNormalizedBalance ? vmBwMbps : null,
                 wCpu, wRam, wStorage, wBandwidth, wFairness);
     }
 
@@ -135,6 +147,13 @@ public class MultiResourceObjective {
     public MultiResourceObjective setVmRamMb(double[] v)       { vmRamMb = v;       return this; }
     public MultiResourceObjective setVmStorageMb(double[] v)   { vmStorageMb = v;   return this; }
     public MultiResourceObjective setVmBwMbps(double[] v)      { vmBwMbps = v;      return this; }
+
+    /** Balance RAM/storage/bandwidth load relative to each VM's capacity. */
+    public MultiResourceObjective setCapacityNormalizedBalance(boolean on) {
+        capacityNormalizedBalance = on; return this;
+    }
+
+    public boolean isCapacityNormalizedBalance() { return capacityNormalizedBalance; }
 
     public MultiResourceObjective setWeights(double cpu, double ram,
                                              double storage, double bw, double fair) {

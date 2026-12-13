@@ -1,6 +1,7 @@
 package com.samoga;
 
 import com.samoga.encoder.DecimalEncoder;
+import com.samoga.engine.CapacityModel;
 import com.samoga.engine.MultiResourceObjective;
 import com.samoga.engine.SamogaEngine;
 import com.samoga.metrics.GenerationStats;
@@ -96,6 +97,7 @@ public class SamogaRunner {
 
         // ---- 1. Build workload ----
         double[] taskMips, taskRamMb, taskStorageMb, taskBwMbps;
+        double[] taskCores = null;
         long[]   taskLength;
 
         if ("trace".equals(mode) && !traceFile.isEmpty()) {
@@ -121,8 +123,14 @@ public class SamogaRunner {
             System.out.println("Alibaba sampling seed: " + sampleSeed);
 
             AlibabaTraceParser parser = new AlibabaTraceParser();
-            List<AlibabaTraceParser.TaskSpec> tasks =
-                    parser.parse(java.nio.file.Path.of(traceFile), numTasks, sampleSeed);
+            String taskCache = getArg(args, "--task-cache", "");
+            List<AlibabaTraceParser.TaskSpec> tasks = taskCache.isEmpty()
+                    ? parser.parse(java.nio.file.Path.of(traceFile), numTasks, sampleSeed)
+                    : parser.parseWithCache(java.nio.file.Path.of(traceFile),
+                            numTasks, sampleSeed, java.nio.file.Path.of(taskCache));
+            if (!taskCache.isEmpty()) {
+                System.out.println("Alibaba sample cache: " + taskCache);
+            }
 
             numTasks = tasks.size();
             taskMips = AlibabaTraceParser.extractMips(tasks);
@@ -130,6 +138,7 @@ public class SamogaRunner {
             taskStorageMb = AlibabaTraceParser.extractStorageMb(tasks);
             taskBwMbps = AlibabaTraceParser.extractBwMbps(tasks);
             taskLength = AlibabaTraceParser.extractLengthsMI(tasks);
+            taskCores = tasks.stream().mapToDouble(t -> t.cpuCores).toArray();
 
         } else {
             System.out.println("Using synthetic workload...");
@@ -140,11 +149,49 @@ public class SamogaRunner {
             taskLength    = syntheticLength(numTasks);
         }
 
-        // VM specs: heterogeneous fleet
-        double[] vmMips      = heterogeneousVmMips(numVms);
-        double[] vmRamMb     = uniformArray(numVms, 32_768);   // 32 GB each
-        double[] vmStorageMb = uniformArray(numVms, 1_000_000); // 1 TB each
-        double[] vmBwMbps    = uniformArray(numVms, 10_000);   // 10 Gbps each
+        if (taskCores == null) {
+            taskCores = new double[numTasks];
+            for (int t = 0; t < numTasks; t++)
+                taskCores[t] = taskMips[t] / CapacityModel.MIPS_PER_CORE;
+        }
+
+        // VM fleet and capacity constraints.
+        // Alibaba mode defaults to the heterogeneous four-resource fleet with
+        // capacity enforced. Synthetic/trace modes keep the legacy fleet by
+        // default because their generators produce tasks larger than the
+        // heterogeneous VM types.
+        String defaultProfile = "alibaba".equals(mode) ? "heterogeneous" : "legacy";
+        String vmProfile = getArg(args, "--vm-profile", defaultProfile)
+                .trim().toLowerCase(java.util.Locale.ROOT);
+        CapacityModel.Fleet fleet;
+        switch (vmProfile) {
+            case "heterogeneous": fleet = CapacityModel.heterogeneousFleet(numVms); break;
+            case "legacy":        fleet = CapacityModel.legacyFleet(numVms); break;
+            default: throw new IllegalArgumentException(
+                    "--vm-profile must be heterogeneous or legacy");
+        }
+        String capacityArg = getArg(args, "--capacity",
+                "heterogeneous".equals(vmProfile) ? "true" : "false");
+        if (!capacityArg.equalsIgnoreCase("true") && !capacityArg.equalsIgnoreCase("false"))
+            throw new IllegalArgumentException("--capacity must be true or false");
+        boolean enforceCapacity = Boolean.parseBoolean(capacityArg);
+
+        double[] vmMips      = fleet.mips;
+        double[] vmRamMb     = fleet.ramMb;
+        double[] vmStorageMb = fleet.storageMb;
+        double[] vmBwMbps    = fleet.bwMbps;
+
+        System.out.println("VM profile: " + vmProfile
+                + " | Capacity constraints: " + (enforceCapacity ? "enforced" : "off"));
+        System.out.print(fleet.describe());
+
+        boolean[][] eligibleVms = null;
+        if (enforceCapacity) {
+            eligibleVms = CapacityModel.eligibility(
+                    taskCores, taskRamMb, taskStorageMb, taskBwMbps, fleet);
+            System.out.println(CapacityModel.summary(
+                    taskCores, taskRamMb, taskStorageMb, taskBwMbps, fleet, eligibleVms));
+        }
 
         // ---- 2. Configure objective function ----
         MultiResourceObjective objective = new MultiResourceObjective(numTasks, numVms)
@@ -157,6 +204,7 @@ public class SamogaRunner {
                 .setVmRamMb(vmRamMb)
                 .setVmStorageMb(vmStorageMb)
                 .setVmBwMbps(vmBwMbps)
+                .setCapacityNormalizedBalance("heterogeneous".equals(vmProfile))
                 .setWeights(
                         makespanWeight,
                         (1.0 - makespanWeight) * (20.0 / 60.0),
@@ -173,6 +221,7 @@ public class SamogaRunner {
         config.fixedCr = fixedCr;
         config.fixedMr = fixedMr;
         config.maxEvaluations = evaluationBudget;
+        config.eligibleVms = eligibleVms;
 
         // Optional experimental control: retain the default behavior
         // unless convergence stopping is explicitly disabled.
@@ -223,6 +272,12 @@ public class SamogaRunner {
         MultiResourceObjective.ObjectiveBreakdown bd = objective.evaluateDetailed(best);
         System.out.println("\nFinal schedule breakdown:");
         System.out.println(bd);
+        if (eligibleVms != null) {
+            System.out.println("Capacity violations in final schedule: "
+                    + CapacityModel.violations(best.getChromosome(), eligibleVms));
+        }
+        System.out.printf("Fairness-aging candidates: %d evaluated, %d accepted%n",
+                engine.getFairnessRescueAttempts(), engine.getFairnessRescuesAccepted());
 
         // ---- 5. RSI measurement ----
         System.out.println("\nMeasuring schedule stability (±10% noise, 30 trials)...");
@@ -321,23 +376,6 @@ public class SamogaRunner {
         return len;
     }
 
-    private static double[] heterogeneousVmMips(int n) {
-        Random rng = new Random(99);
-        double[] mips = new double[n];
-        for (int i = 0; i < n; i++) {
-            double tier = rng.nextDouble();
-            if      (tier < 0.5) mips[i] = 1000;   // standard
-            else if (tier < 0.8) mips[i] = 2000;   // high-CPU
-            else                 mips[i] = 4000;   // compute-optimized
-        }
-        return mips;
-    }
-
-    private static double[] uniformArray(int n, double value) {
-        double[] a = new double[n];
-        java.util.Arrays.fill(a, value);
-        return a;
-    }
 
     // -------------------------------------------------------------------------
     // CLI argument parser
