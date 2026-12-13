@@ -5,11 +5,18 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Per-generation audit of the SHADE memory update.
+ *
+ * <p>Each offspring samples its own CR and MR, so the audit records the value
+ * pair used by every offspring. {@code sampled_cr}/{@code sampled_mr} in the CSV
+ * are the means of those per-offspring samples for the generation.
+ */
 public final class ShadeGenerationAudit {
 
     private final int generation;
-    private final double sampledCr;
-    private final double sampledMr;
+    private double sumSampledCr;
+    private double sumSampledMr;
     private final double[] crBefore;
     private final double[] mrBefore;
     private final int commitsBefore;
@@ -28,25 +35,26 @@ public final class ShadeGenerationAudit {
     private int commitsAfter;
     private ShadeMemoryAudit.Status status;
 
-    public ShadeGenerationAudit(
-            int generation,
-            double sampledCr,
-            double sampledMr,
-            ShadeArchive archive) {
+    public ShadeGenerationAudit(int generation, ShadeArchive archive) {
 
         this.generation = generation;
-        this.sampledCr = sampledCr;
-        this.sampledMr = sampledMr;
         this.crBefore = archive.getCrHistory();
         this.mrBefore = archive.getMrHistory();
         this.commitsBefore = archive.getCommitCount();
     }
 
+    /**
+     * Record one offspring evaluation together with the CR/MR it was produced with.
+     */
     public void recordComparison(
+            double cr,
+            double mr,
             double parentFitness,
             double offspringFitness) {
 
         comparisons++;
+        sumSampledCr += cr;
+        sumSampledMr += mr;
 
         if (!Double.isFinite(parentFitness)
                 || !Double.isFinite(offspringFitness)) {
@@ -64,8 +72,8 @@ public final class ShadeGenerationAudit {
 
             successfulOffspring++;
             totalImprovement += improvement;
-            successfulCr.add(sampledCr);
-            successfulMr.add(sampledMr);
+            successfulCr.add(cr);
+            successfulMr.add(mr);
             improvements.add(improvement);
         }
     }
@@ -97,6 +105,21 @@ public final class ShadeGenerationAudit {
         return comparisons;
     }
 
+    /** Mean CR sampled by this generation's offspring (NaN if none). */
+    public double getMeanSampledCr() {
+        return comparisons == 0 ? Double.NaN : sumSampledCr / comparisons;
+    }
+
+    /** Mean MR sampled by this generation's offspring (NaN if none). */
+    public double getMeanSampledMr() {
+        return comparisons == 0 ? Double.NaN : sumSampledMr / comparisons;
+    }
+
+    /** Distinct successful CR values recorded this generation. */
+    public java.util.List<Double> getSuccessfulCr() {
+        return java.util.Collections.unmodifiableList(successfulCr);
+    }
+
     public static String csvHeader() {
         return "generation,sampled_cr,sampled_mr,comparisons,"
                 + "successful_offspring,invalid_comparisons,"
@@ -111,7 +134,7 @@ public final class ShadeGenerationAudit {
 
         return String.format(Locale.ROOT,
                 "%d,%.12g,%.12g,%d,%d,%d,%.12g,%d,%d,\"%s\",\"%s\",\"%s\",\"%s\",%s",
-                generation, sampledCr, sampledMr, comparisons,
+                generation, getMeanSampledCr(), getMeanSampledMr(), comparisons,
                 successfulOffspring, invalidComparisons,
                 totalImprovement, commitsBefore, commitsAfter,
                 Arrays.toString(crBefore), Arrays.toString(mrBefore),
