@@ -14,39 +14,24 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * SAMOGA Simulation Runner — standalone entry point.
+ * Command-line entry point for SAMOGA.
  *
- * <p>When run without CloudSim (Research Tier evaluation mode), this runner
- * synthesizes a workload directly from parameters (or from Google Trace files)
- * and exercises the full SAMOGA pipeline:
+ * Loads or generates a workload, runs {@link SamogaEngine}, evaluates the best
+ * schedule with {@link MultiResourceObjective}, measures RSI with
+ * {@link StochasticNoiseInjector} and writes the results with
+ * {@link MetricsExporter}.
  *
- * <ol>
- *   <li>Load / synthesize workload</li>
- *   <li>Configure and run {@link SamogaEngine}</li>
- *   <li>Evaluate best schedule with {@link MultiResourceObjective}</li>
- *   <li>Measure RSI with {@link StochasticNoiseInjector}</li>
- *   <li>Export all metrics to CSV via {@link MetricsExporter}</li>
- * </ol>
- *
- * <p>For full CloudSim integration, use {@link com.samoga.broker.SamogaBroker}
- * as your datacenter broker in a CloudSim Plus simulation.
- *
- * <h2>Usage</h2>
  * <pre>
- *   # Synthetic workload (quick test)
- *   java -jar samoga.jar --mode synthetic --tasks 10000 --vms 50
- *
- *   # Google Traces (full experiment)
- *   java -jar samoga.jar --mode trace --file path/to/task_events.csv --tasks 50000 --vms 200
+ *   java -cp samoga-framework-1.0.0.jar com.samoga.SamogaRunner --mode synthetic --tasks 100 --vms 10
+ *   java -cp samoga-framework-1.0.0.jar com.samoga.SamogaRunner --mode alibaba --file batch_task.csv --tasks 1000 --vms 10
  * </pre>
+ *
+ * See the README for all options.
  */
 public class SamogaRunner {
 
     public static void main(String[] args) throws Exception {
-        System.out.println("╔══════════════════════════════════════════╗");
-        System.out.println("║         SAMOGA Framework v1.0.0          ║");
-        System.out.println("║  Self-Adaptive Multi-Objective GA        ║");
-        System.out.println("╚══════════════════════════════════════════╝");
+        System.out.println("SAMOGA 1.0.0");
         System.out.println();
 
         // Parse CLI args (simple key=value)

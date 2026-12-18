@@ -2,7 +2,7 @@
   "name": "saco-console",
   "version": "1.0.0",
   "private": true,
-  "description": "SACO Admin Console — React frontend for the SAMOGA Autonomous Cloud Orchestrator",
+  "description": "SACO console: React frontend for the SAMOGA scheduler",
   "dependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

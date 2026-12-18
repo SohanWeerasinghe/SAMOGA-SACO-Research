@@ -25,7 +25,7 @@ public class RollingStabilityIndex {
         public final double meanFitnessNoisy;
         public final double stdDevFitnessNoisy;
         public final double cleanFitness;
-        /** (mean_noisy - clean) / clean × 100 — positive = worse under noise */
+        /** (mean_noisy - clean) / clean × 100 - positive = worse under noise */
         public final double relativeDegradationPct;
         public final int    trials;
         public final double noiseLevel;

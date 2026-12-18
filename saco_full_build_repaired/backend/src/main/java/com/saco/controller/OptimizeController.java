@@ -16,13 +16,13 @@ import java.util.*;
  * Base URL: /api/v1
  *
  * Endpoints:
- *   POST   /api/v1/optimize            — submit optimization job
- *   GET    /api/v1/jobs/{id}           — poll job status
- *   GET    /api/v1/jobs/{id}/result    — retrieve completed result
- *   POST   /api/v1/tasks/batch         — ingest task queue
- *   POST   /api/v1/cluster/nodes       — register live nodes
- *   GET    /api/v1/cluster/state       — current cluster metrics
- *   GET    /api/v1/health              — health check
+ *   POST   /api/v1/optimize            - submit optimization job
+ *   GET    /api/v1/jobs/{id}           - poll job status
+ *   GET    /api/v1/jobs/{id}/result    - retrieve completed result
+ *   POST   /api/v1/tasks/batch         - ingest task queue
+ *   POST   /api/v1/cluster/nodes       - register live nodes
+ *   GET    /api/v1/cluster/state       - current cluster metrics
+ *   GET    /api/v1/health              - health check
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -38,7 +38,7 @@ public class OptimizeController {
     @Autowired
     private TelemetryService telemetryService;
 
-    // ─── Health ──────────────────────────────────────────────────────────────
+    // Health
 
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health() {
@@ -49,7 +49,7 @@ public class OptimizeController {
         ));
     }
 
-    // ─── Optimization ─────────────────────────────────────────────────────────
+    // Optimization
 
     /**
      * POST /api/v1/optimize
@@ -149,9 +149,9 @@ public class OptimizeController {
         return null;
     }
 
-    // ─── Job lifecycle ────────────────────────────────────────────────────────
+    // Job lifecycle
 
-    /** GET /api/v1/jobs/{id} — poll job status */
+    /** GET /api/v1/jobs/{id} - poll job status */
     @GetMapping("/jobs/{id}")
     public ResponseEntity<JobStatus> jobStatus(@PathVariable("id") String id) {
         JobStatus status = orchestrationService.getStatus(id);
@@ -160,7 +160,7 @@ public class OptimizeController {
         return ResponseEntity.ok(status);
     }
 
-    /** GET /api/v1/jobs/{id}/result — get completed result */
+    /** GET /api/v1/jobs/{id}/result - get completed result */
     @GetMapping("/jobs/{id}/result")
     public ResponseEntity<?> jobResult(@PathVariable("id") String id) {
         OptimizeResponse result = orchestrationService.getResult(id);
@@ -172,7 +172,7 @@ public class OptimizeController {
         return ResponseEntity.ok(result);
     }
 
-    // ─── Task ingestion ───────────────────────────────────────────────────────
+    // Task ingestion
 
     /**
      * POST /api/v1/tasks/batch
@@ -189,7 +189,7 @@ public class OptimizeController {
         ));
     }
 
-    // ─── Cluster management ───────────────────────────────────────────────────
+    // Cluster management
 
     /**
      * POST /api/v1/cluster/nodes

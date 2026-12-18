@@ -18,7 +18,7 @@ public class GenerationStats {
     public double storageImbalance;
     public double bwImbalance;
     public double fairnessPenalty;
-    public double rollingStabilityIndex; // RSI — set by noise injector runs
+    public double rollingStabilityIndex; // RSI - set by noise injector runs
 
     public static String csvHeader() {
         return "generation,bestFitness,meanFitness,worstFitness," +

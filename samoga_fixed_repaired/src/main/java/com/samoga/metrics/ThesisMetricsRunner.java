@@ -9,36 +9,25 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
- * ThesisMetricsRunner
+ * Computes the metrics below for each algorithm's schedule and writes them to
+ * one CSV table.
  *
- * Computes all 8 thesis metrics for every algorithm and writes
- * one master CSV table ready to paste into your results chapter.
- *
- * Metrics computed:
  *   1. Makespan (s)
- *   2. RAM-CV
- *   2a. BW-CV          ← new
- *   2b. Storage-CV
- *   3. Deadline Violation Rate (%)
- *   4. Jain's Fairness Index (JFI)
- *   5. Composite Fitness Score
- *   6. Rolling Stability Index (RSI)
- *   7. Relative Fitness Degradation % under ±10% noise
- *   8. Peak VM RAM (MB)            ← new
- *   8b. Encoding Memory (decimal vs binary)
+ *   2. RAM-CV, BW-CV, storage-CV
+ *   3. Deadline violation rate (%)
+ *   4. Jain's fairness index
+ *   5. Composite fitness
+ *   6. Rolling stability index (RSI)
+ *   7. Fitness change under +/-10% duration noise (%)
+ *   8. Peak VM RAM (MB) and encoding memory
  *
- * Usage (call from SamogaRunner or a CloudSim experiment):
+ * Example:
  *
  *   ThesisMetricsRunner runner = new ThesisMetricsRunner(
  *       numTasks, numVms, taskMips, taskRamMb, taskStorageMb,
  *       taskBwMbps, taskLength, vmMips, "output/metrics");
- *
- *   runner.addResult("Min-Min",    minMinChromosome);
- *   runner.addResult("SJF",        sjfChromosome);
- *   runner.addResult("Round-Robin",rrChromosome);
- *   runner.addResult("Standard-GA",stdGaChromosome);
- *   runner.addResult("SAMOGA",     samogaEncoder);
- *
+ *   runner.addResult("Min-Min", minMinChromosome);
+ *   runner.addResult("SAMOGA",  samogaEncoder);
  *   runner.exportAll();
  */
 public class ThesisMetricsRunner {
@@ -57,7 +46,7 @@ public class ThesisMetricsRunner {
     /** Holds one fully-evaluated row per algorithm */
     private final List<MetricRow> rows = new ArrayList<>();
 
-    // ─────────────────────────────────────────────────────────────────────────
+    //
 
     public ThesisMetricsRunner(int numTasks, int numVms,
                                 double[] taskMips, double[] taskRamMb,
@@ -78,7 +67,7 @@ public class ThesisMetricsRunner {
         new File(outputDir).mkdirs();
     }
 
-    // ─── Add results (accepts both DecimalEncoder and raw int[]) ─────────────
+    // Add results (accepts both DecimalEncoder and raw int[])
 
     /** Add a SAMOGA result (DecimalEncoder). */
     public void addResult(String algorithmName, DecimalEncoder schedule) {
@@ -90,13 +79,13 @@ public class ThesisMetricsRunner {
         rows.add(evaluateChromosome(algorithmName, chromosome));
     }
 
-    // ─── Evaluation ──────────────────────────────────────────────────────────
+    // Evaluation
 
     private MetricRow evaluateEncoder(String name, DecimalEncoder enc) {
         int[] chrom = enc.getChromosome();
         MetricRow row = buildRow(name, chrom);
 
-        // Encoding memory — DecimalEncoder uses O(N)
+        // Encoding memory - DecimalEncoder uses O(N)
         PeakMemoryMetric.EncodingMemoryResult encMem =
                 PeakMemoryMetric.computeEncodingMemory(numTasks, numVms);
         row.encodingDecimalKb = encMem.decimalEncodingBytes / 1024.0;
@@ -118,7 +107,7 @@ public class ThesisMetricsRunner {
     private MetricRow evaluateChromosome(String name, int[] chrom) {
         MetricRow row = buildRow(name, chrom);
 
-        // Encoding memory — baselines conceptually use O(N×M) binary
+        // Encoding memory - baselines conceptually use O(N×M) binary
         PeakMemoryMetric.EncodingMemoryResult encMem =
                 PeakMemoryMetric.computeEncodingMemory(numTasks, numVms);
         row.encodingDecimalKb = encMem.decimalEncodingBytes / 1024.0;  // for reference
@@ -152,7 +141,7 @@ public class ThesisMetricsRunner {
                 ResourceBalanceCVMetric.compute(chrom, taskRamMb, taskStorageMb, taskBwMbps, numVms);
         row.ramCV     = cv.ramCV;
         row.storageCV = cv.storageCV;
-        row.bwCV      = cv.bandwidthCV;   // Metric 2a — BW-CV
+        row.bwCV      = cv.bandwidthCV;   // Metric 2a - BW-CV
         row.meanCV    = cv.meanCV;
 
         // 3. Deadline Violation Rate
@@ -168,7 +157,7 @@ public class ThesisMetricsRunner {
         row.compositeFitness = CompositeFitnessMetric.compute(
                 chrom, taskRamMb, taskStorageMb, taskBwMbps, taskLength, vmMips, numVms);
 
-        // 8. Peak RAM — Metric 8 (new)
+        // 8. Peak RAM
         PeakMemoryMetric.PeakRamResult peakRam =
                 PeakMemoryMetric.computePeakRam(chrom, taskRamMb, numVms);
         row.peakRamMb        = peakRam.peakVmRamMb;
@@ -178,7 +167,7 @@ public class ThesisMetricsRunner {
         return row;
     }
 
-    // ─── Export ──────────────────────────────────────────────────────────────
+    // Export
 
     /**
      * Export all metric tables to CSV.
@@ -239,18 +228,18 @@ public class ThesisMetricsRunner {
         System.out.println("[ThesisMetrics] Encoding memory scale → " + path);
     }
 
-    // ─── Accessors ────────────────────────────────────────────────────────────
+    // Accessors
 
     public List<MetricRow> getRows() { return Collections.unmodifiableList(rows); }
 
-    // ─── Data holder ─────────────────────────────────────────────────────────
+    // Data holder
 
     public static class MetricRow {
         public String algorithm;
         // Gap 1
         public double makespanS;
         public double ramCV;
-        public double bwCV;          // Metric 2a — BW-CV
+        public double bwCV;          // Metric 2a - BW-CV
         public double storageCV;
         public double meanCV;
         public double deadlineViolationPct;

@@ -18,7 +18,7 @@ public class ClusterStateService {
     private final Map<String, NodeRegistration> nodes   = new ConcurrentHashMap<>();
     private final List<TaskPayload>             taskQueue = new CopyOnWriteArrayList<>();
 
-    // ─── Node registry ────────────────────────────────────────────────────────
+    // Node registry
 
     public void registerNode(NodeRegistration node) {
         nodes.put(node.nodeId, node);
@@ -54,7 +54,7 @@ public class ClusterStateService {
         return state;
     }
 
-    // ─── Task queue ───────────────────────────────────────────────────────────
+    // Task queue
 
     public int enqueueTasks(List<TaskPayload> tasks) {
         taskQueue.addAll(tasks);

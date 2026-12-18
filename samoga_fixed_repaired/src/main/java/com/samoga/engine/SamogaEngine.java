@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * SAMOGA Engine — Self-Adaptive Multi-Objective Genetic Algorithm.
+ * SAMOGA Engine - Self-Adaptive Multi-Objective Genetic Algorithm.
  *
  * <p>Core algorithm loop:
  * <ol>

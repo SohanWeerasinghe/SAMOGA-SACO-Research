@@ -78,7 +78,7 @@ public class SamogaBroker extends DatacenterBrokerSimple {
             return;
         }
         if (vms.isEmpty()) {
-            System.out.println("[SamogaBroker] No VMs created yet — call after sim.start() or use a listener.");
+            System.out.println("[SamogaBroker] No VMs created yet - call after sim.start() or use a listener.");
             return;
         }
 

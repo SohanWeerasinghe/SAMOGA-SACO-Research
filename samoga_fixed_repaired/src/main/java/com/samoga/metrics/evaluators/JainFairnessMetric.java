@@ -3,38 +3,18 @@ package com.samoga.metrics.evaluators;
 import com.samoga.encoder.DecimalEncoder;
 
 /**
- * Metric 4 — Jain's Fairness Index (JFI)
+ * Jain's fairness index (Jain et al., 1984):
  *
- * Measures how equitably tasks are distributed across VMs.
- * The gold-standard fairness metric from network/systems research,
- * introduced by Jain et al. (1984).
+ *   JFI = (sum x_i)^2 / (n * sum x_i^2)
  *
- * Formula:
- *   JFI = (Σ x_i)² / (n × Σ x_i²)
+ * where x_i is the work on VM i and n is the number of VMs. 1.0 means every VM
+ * has the same work; 1/n means everything is on one VM.
  *
- *   where x_i = task count (or task load) on VM i, n = number of VMs
+ * Two variants:
+ *   (a) task count: x_i = number of tasks on VM i
+ *   (b) load:       x_i = sum of task lengths / MIPS on VM i
  *
- *   JFI = 1.0  → perfectly fair (every VM has identical workload)
- *   JFI = 1/n  → worst case (all tasks on one VM)
- *
- * Two variants implemented:
- *   (a) Task-count JFI: x_i = number of tasks on VM i
- *   (b) Load JFI:       x_i = sum of task lengths / MIPS on VM i (finish time)
- *
- * Why it's in the thesis:
- *   Proves Gap 1. Min-Min achieves the lowest makespan but JFI = 0.9208 because
- *   it aggressively stacks tasks on fast VMs. Round-Robin achieves JFI = 1.0 by
- *   trivial even distribution. SAMOGA achieves JFI = 0.9969 — near-perfect
- *   fairness while ALSO minimising makespan and balancing four resources.
- *   The fairness penalty term (1 - JFI) is a direct component of SAMOGA's
- *   composite fitness function, so improving JFI IS improving fitness.
- *
- * Expected results (50K tasks, 200 VMs, Google Traces):
- *   Min-Min:     JFI = 0.9208  ← low because fast VMs get everything
- *   SJF:         JFI = 0.7459  ← worst — short-job priority causes starvation
- *   Round-Robin: JFI = 1.0000  ← trivially perfect
- *   Standard-GA: JFI = 0.9970
- *   SAMOGA:      JFI = 0.9969  ← effectively tied for best, earned by optimisation
+ * The objective uses (1 - JFI) of the task counts as its fairness penalty.
  */
 public class JainFairnessMetric {
 
@@ -43,7 +23,7 @@ public class JainFairnessMetric {
      *
      * @param schedule task→VM assignment
      * @param numVms   total number of VMs
-     * @return JFI in (0, 1] — higher is fairer
+     * @return JFI in (0, 1] - higher is fairer
      */
     public static double computeByTaskCount(DecimalEncoder schedule, int numVms) {
         int numTasks = schedule.getNumTasks();
@@ -61,7 +41,7 @@ public class JainFairnessMetric {
      * @param taskLength task lengths in MI
      * @param vmMips     VM MIPS capacities
      * @param numVms     number of VMs
-     * @return JFI in (0, 1] — higher is fairer
+     * @return JFI in (0, 1] - higher is fairer
      */
     public static double computeByLoad(DecimalEncoder schedule,
                                         long[]          taskLength,

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-SAMOGA Thesis Visualizer — replacement for the original visualize.py
-Works with the comparison CSV produced by trace_comparison.py:
+Plots for SAMOGA runs.
+
+Reads the comparison CSV produced by trace_comparison.py:
   columns: algorithm, fitness, makespan_s, ram_cv, jfi, rsi, runtime_s, convergence_gen
 
 Also works with the convergence CSV:
@@ -21,7 +22,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 
-# ── Style ──────────────────────────────────────────────────────────────────────
+# Style
 BG   = '#0e1117'; PAN  = '#1a1e2a'; GR   = '#2a2f3d'; TX   = '#e8eaf6'
 ACCENT  = '#4fc3f7'; ACCENT2 = '#ff7043'; ACCENT3 = '#66bb6a'
 ACCENT4 = '#ab47bc'; AMBER   = '#fbbf24'
@@ -48,10 +49,10 @@ def save(path):
     plt.tight_layout()
     plt.savefig(path, dpi=150, bbox_inches='tight', facecolor=BG)
     plt.close()
-    print(f"  ✓ {os.path.basename(path)}")
+    print(f"  {os.path.basename(path)}")
 
 
-# ── CSV loaders ────────────────────────────────────────────────────────────────
+# CSV loaders
 
 def load_comparison(directory):
     """Load the algorithm comparison CSV. Handles multiple possible column names."""
@@ -77,7 +78,7 @@ def load_convergence(directory):
     return df
 
 
-# ── Column name normaliser ─────────────────────────────────────────────────────
+# Column name normaliser
 
 def col(df, *candidates):
     """Return the first column name from candidates that exists in df."""
@@ -87,7 +88,7 @@ def col(df, *candidates):
     raise KeyError(f"None of {candidates} found in columns: {list(df.columns)}")
 
 
-# ── Figure 1: Per-metric bar chart (4 panels) ─────────────────────────────────
+# Figure 1: Per-metric bar chart (4 panels)
 
 def fig_per_metric(df, outdir):
     fitness_col  = col(df, 'fitness', 'composite_fitness', 'Fitness', 'bestFitness')
@@ -129,14 +130,14 @@ def fig_per_metric(df, outdir):
         ax.set_ylabel(label); ax.grid(True, alpha=0.3, axis='y')
         ax.set_ylim(0, ymax * 1.18)
 
-    fig.suptitle('Fig 1 — Per-Metric Algorithm Comparison\n'
+    fig.suptitle('Fig 1 - Per-Metric Algorithm Comparison\n'
                  'Google Cluster Traces v3 · 50,000 Tasks · 200 VMs  '
                  '(hatched = winner per metric)',
                  color=TX, fontsize=11, y=1.02)
     save(os.path.join(outdir, 'fig1_per_metric.png'))
 
 
-# ── Figure 2: RSI stability bar chart ─────────────────────────────────────────
+# Figure 2: RSI stability bar chart
 
 def fig_rsi(df, outdir):
     rsi_col  = col(df, 'rsi', 'RSI', 'rsi')
@@ -165,14 +166,14 @@ def fig_rsi(df, outdir):
     ax.set_xticklabels(algos, fontsize=11)
     ax.set_ylabel('Rolling Stability Index (higher = more robust under noise)')
     ax.set_ylim(0.85, 1.03)
-    ax.set_title('Fig 2 — Schedule Stability Under ±10% Execution Noise (RSI)\n'
+    ax.set_title('Fig 2 - Schedule Stability Under ±10% Execution Noise (RSI)\n'
                  'RSI = 1 − CV(fitness across 30 noise trials)', color=TX)
     ax.legend(framealpha=0.3)
     ax.grid(True, alpha=0.3, axis='y')
     save(os.path.join(outdir, 'fig2_rsi.png'))
 
 
-# ── Figure 3: Convergence curve ────────────────────────────────────────────────
+# Figure 3: Convergence curve
 
 def fig_convergence(cv, outdir):
     gen_col = col(cv, 'generation', 'gen', 'Generation')
@@ -227,7 +228,7 @@ def fig_convergence(cv, outdir):
 
     ax1.set_xlabel('Generation')
     ax1.set_ylabel('Best Fitness (lower = better)')
-    ax1.set_title('Fig 3a — Convergence Curve\nSAMOGA vs Standard GA', color=TX)
+    ax1.set_title('Fig 3a - Convergence Curve\nSAMOGA vs Standard GA', color=TX)
     ax1.legend(framealpha=0.3)
     ax1.grid(True, alpha=0.4)
 
@@ -244,13 +245,13 @@ def fig_convergence(cv, outdir):
             ax2.text(i, v + 1, str(v), ha='center', color=TX,
                      fontsize=12, fontweight='bold')
         ax2.set_ylabel('Generations to within 5% of best')
-        ax2.set_title('Fig 3b — Convergence Speed\n(fewer gens = faster adaptation)', color=TX)
+        ax2.set_title('Fig 3b - Convergence Speed\n(fewer gens = faster adaptation)', color=TX)
         ax2.grid(True, alpha=0.3, axis='y')
 
     save(os.path.join(outdir, 'fig3_convergence.png'))
 
 
-# ── Figure 4: SAMOGA % improvement over baselines ────────────────────────────
+# Figure 4: SAMOGA % improvement over baselines
 
 def fig_improvement(df, outdir):
     fitness_col = col(df, 'fitness', 'composite_fitness', 'Fitness', 'bestFitness')
@@ -258,7 +259,7 @@ def fig_improvement(df, outdir):
 
     algos = df[algo_col].tolist()
     if 'SAMOGA' not in algos:
-        print("  Skipping fig4 — no SAMOGA row found")
+        print("  Skipping fig4 - no SAMOGA row found")
         return
 
     samoga_f   = float(df[df[algo_col] == 'SAMOGA'][fitness_col].iloc[0])
@@ -283,13 +284,13 @@ def fig_improvement(df, outdir):
     ax.set_xticklabels(baselines, fontsize=11)
     ax.axhline(0, color=GR, lw=1)
     ax.set_ylabel('SAMOGA fitness improvement (%)\n(positive = SAMOGA better)')
-    ax.set_title('Fig 4 — SAMOGA % Improvement vs Each Baseline\n'
+    ax.set_title('Fig 4 - SAMOGA % Improvement vs Each Baseline\n'
                  'Composite fitness (CPU+RAM+Storage+BW+Fairness)', color=TX)
     ax.grid(True, alpha=0.3, axis='y')
     save(os.path.join(outdir, 'fig4_improvement.png'))
 
 
-# ── Figure 5: Radar / multi-objective trade-off ───────────────────────────────
+# Figure 5: Radar / multi-objective trade-off
 
 def fig_radar(df, outdir):
     fitness_col  = col(df, 'fitness', 'composite_fitness', 'bestFitness')
@@ -331,14 +332,14 @@ def fig_radar(df, outdir):
     ax.set_yticklabels(['0.25','0.5','0.75','1.0'], color='#555', fontsize=7)
     ax.grid(color=GR, lw=0.5)
     ax.spines['polar'].set_color(GR)
-    ax.set_title('Fig 5 — Multi-Objective Trade-Off Radar\n'
+    ax.set_title('Fig 5 - Multi-Objective Trade-Off Radar\n'
                  '(all metrics normalised 0–1; larger area = better overall)',
                  color=TX, fontsize=12, pad=20)
     ax.legend(loc='upper right', bbox_to_anchor=(1.35, 1.15), framealpha=0.3)
     save(os.path.join(outdir, 'fig5_radar.png'))
 
 
-# ── Figure 6: Deployment Reality Gap (makespan rank vs composite rank) ─────────
+# Figure 6: Deployment Reality Gap (makespan rank vs composite rank)
 
 def fig_deployment_gap(df, outdir):
     fitness_col  = col(df, 'fitness', 'composite_fitness', 'bestFitness')
@@ -362,7 +363,7 @@ def fig_deployment_gap(df, outdir):
                  va='center', fontsize=9, color=TX)
     ax1.set_yticks(range(len(algos_ms)))
     ax1.set_yticklabels(algos_ms, fontsize=10)
-    ax1.set_xlabel('Makespan (seconds) — lower is better')
+    ax1.set_xlabel('Makespan (seconds) - lower is better')
     ax1.set_title('Makespan Ranking\n(what single-metric schedulers optimise)', color=TX)
     ax1.grid(True, alpha=0.3, axis='x')
 
@@ -384,14 +385,14 @@ def fig_deployment_gap(df, outdir):
     ax2.set_title('Multi-Resource Composite Ranking\n(what SAMOGA optimises)', color=TX)
     ax2.grid(True, alpha=0.3, axis='x')
 
-    fig.suptitle('Fig 6 — The Deployment Reality Gap\n'
+    fig.suptitle('Fig 6 - The Deployment Reality Gap\n'
                  'Min-Min ranks #1 on makespan alone but lower on composite multi-resource fitness.\n'
                  'SAMOGA ranks #1 on composite: best RAM balance + fairness + stability.',
                  color=TX, fontsize=11, y=1.03)
     save(os.path.join(outdir, 'fig6_deployment_gap.png'))
 
 
-# ── Main ───────────────────────────────────────────────────────────────────────
+# Main
 
 def main():
     outdir = sys.argv[1] if len(sys.argv) > 1 else 'output'
@@ -419,15 +420,15 @@ def main():
     if cv is not None:
         fig_convergence(cv, figdir)
     else:
-        print("  Skipping fig3 — no convergence CSV found in", outdir)
+        print("  Skipping fig3 - no convergence CSV found in", outdir)
 
-    print(f"\n✓ All figures saved to {figdir}/")
-    print("  fig1_per_metric.png    — 4-panel metric comparison")
-    print("  fig2_rsi.png           — stability under noise")
-    print("  fig3_convergence.png   — SAMOGA vs StdGA convergence")
-    print("  fig4_improvement.png   — % improvement over baselines")
-    print("  fig5_radar.png         — multi-objective radar chart")
-    print("  fig6_deployment_gap.png — makespan rank vs composite rank")
+    print(f"\nAll figures saved to {figdir}/")
+    print("  fig1_per_metric.png    - 4-panel metric comparison")
+    print("  fig2_rsi.png           - stability under noise")
+    print("  fig3_convergence.png   - SAMOGA vs StdGA convergence")
+    print("  fig4_improvement.png   - % improvement over baselines")
+    print("  fig5_radar.png         - multi-objective radar chart")
+    print("  fig6_deployment_gap.png - makespan rank vs composite rank")
 
 if __name__ == '__main__':
     main()

@@ -5,11 +5,10 @@ import java.util.Map;
 
 /**
  * All API data transfer objects for SACO.
- * Kept in one file for clarity — split into separate files for large projects.
  */
 public class Models {
 
-    // ─── Inbound: POST /api/v1/optimize ──────────────────────────────────────
+    // Inbound: POST /api/v1/optimize
 
     /** A single task/cloudlet submitted for scheduling. */
     public static class TaskPayload {
@@ -66,7 +65,7 @@ public class Models {
         public double fairness = 0.10;
     }
 
-    // ─── Outbound: optimization results ──────────────────────────────────────
+    // Outbound: optimization results
 
     /** Single task-to-VM binding in the result. */
     public static class TaskBinding {
@@ -109,7 +108,7 @@ public class Models {
         public String eta;
     }
 
-    // ─── Inbound: POST /api/v1/cluster/nodes ─────────────────────────────────
+    // Inbound: POST /api/v1/cluster/nodes
 
     /** Live node registration from a real cluster. */
     public static class NodeRegistration {
@@ -126,7 +125,7 @@ public class Models {
         public Map<String, String> labels;
     }
 
-    // ─── Outbound: GET /api/v1/cluster/state ─────────────────────────────────
+    // Outbound: GET /api/v1/cluster/state
 
     public static class ClusterState {
         public int    totalNodes;
@@ -147,7 +146,7 @@ public class Models {
         }
     }
 
-    // ─── WebSocket push message ───────────────────────────────────────────────
+    // WebSocket push message
 
     public static class LiveUpdate {
         public String type;          // "generation" | "complete" | "cluster_update"

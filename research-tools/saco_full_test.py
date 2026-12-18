@@ -10,7 +10,7 @@ checks = []
 
 def record(name, ok, details=''):
     checks.append({'name':name,'status':'PASS' if ok else 'FAIL','details':str(details)[:1200]})
-    print(('PASS' if ok else 'FAIL'), name, ('— '+str(details)[:180]) if details else '', flush=True)
+    print(('PASS' if ok else 'FAIL'), name, ('- '+str(details)[:180]) if details else '', flush=True)
 
 def command(name, argv, cwd, timeout=180):
     try:
@@ -56,7 +56,7 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('--skip-build',action='store_true');parser.add_argument('--skip-api',action='store_true');args=parser.parse_args()
     if not ROOT.is_dir(): sys.exit('Project not found: '+str(ROOT))
     REPORT.mkdir(exist_ok=True)
-    print('SACO comprehensive smoke suite (non-destructive)\nProject:',ROOT,flush=True)
+    print('SACO smoke tests (read-only)\nProject:',ROOT,flush=True)
     expected=['SacoConsole.jsx','SacoVisualizationStudio.jsx','saco-premium-ui.css','saco-visualization-studio.css','WorkloadManager.jsx','MultiSeedRunner.jsx','multiSeedEngine.js','researchStorage.js','batchLock.js','sacoApi.js']
     missing=[f for f in expected if not (FRONT/'src'/f).is_file()]
     record('Frontend feature files',not missing, ', '.join(missing) if missing else '10 feature files present')

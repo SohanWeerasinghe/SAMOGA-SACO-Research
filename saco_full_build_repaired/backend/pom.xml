@@ -15,7 +15,7 @@
     <artifactId>saco-control-plane</artifactId>
     <version>1.0.0</version>
     <name>SACO Control Plane</name>
-    <description>SAMOGA Autonomous Cloud Orchestrator — Spring Boot API Layer</description>
+    <description>SAMOGA Autonomous Cloud Orchestrator - Spring Boot API Layer</description>
 
     <properties>
         <java.version>17</java.version>

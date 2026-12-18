@@ -12,7 +12,7 @@ This copy keeps the summary files of each run (config, results, aggregate, paire
 | Heterogeneous VM fleet and four-resource capacity check (same per-task rule as SACO), enforced by repair; balance CVs relative to VM capacity | `engine/CapacityModel.java` (new), `engine/MultiResourceObjective.java`, `metrics/evaluators/CompositeFitnessMetric.java`, `metrics/evaluators/RollingStabilityIndex.java`, `SamogaRunner.java` |
 | Cache of the sampled Alibaba rows (identical results, skips re-scanning the trace) | `parser/AlibabaTraceParser.java` |
 | Equal-budget study script with paired t / Wilcoxon + Holm; `--fairness-aging` ablation switch | `scripts/run_inspection_fix_study.py`, `SamogaRunner.java` |
-| READMEs brought up to date | `README.md`, `../README.md` |
+| READMEs updated | `README.md`, `../README.md` |
 
 New tests: `ShadePerOffspringSamplingTest`, `FairnessAgingTest`, `CapacityModelTest`, plus a cache test in `AlibabaTraceParserTest`. 57 unit tests pass (the slow full-trace smoke test was not re-run).
 
@@ -39,11 +39,11 @@ Paired tests (Holm-corrected over the 3 comparisons):
 * Heterogeneous VMs + capacity: SHADE is significantly better than fixed (better on 24/30 seeds, mean difference −0.0052, p = 0.0008) and than adaptive (27/30, p < 0.001). Fixed beats adaptive (p = 0.0008). SHADE has a slightly longer makespan than fixed (+0.008, p = 0.04) much lower storage and bandwidth imbalance (storage CV 0.135 vs 0.166, bandwidth CV 0.028 vs 0.059), and a higher task-count fairness penalty (0.088 vs 0.069).
 * Without fairness-aging the picture is the same (SHADE better than fixed on 24/30, p = 0.0005), so the SHADE advantage does not come from that heuristic.
 
-## Things to know before writing conclusions
+## Caveats
 
 1. The SHADE win appears only in the new capacity-constrained setting, and it is small (about 1% of fitness). In the original setting the fixed GA still wins.
 2. The new setting changes the objective as well as adding constraints (balance terms are now load relative to VM capacity), so its numbers are not comparable to the old ones in absolute terms.
-3. With the old derived storage/bandwidth, those constraints never bind. See the update below for the independent log-normal model Sohan chose.
+3. With the old derived storage/bandwidth, those constraints never bind. The update below replaces them with independent log-normal values.
 4. The learned SHADE memory ends with MR at its lower bound (0.001) in every seed and CR around 0.8. MR is sampled from Cauchy(μ, 0.1) and clamped, so with μ near 0.05 about half the draws clamp to 0.001; low-MR offspring succeed more often, which drags the memory down. This was not changed (it would be tuning), but it is the next thing to examine.
 5. The fairness-aging step uses a different share of the budget per mode (about 1% to 2.5%); the ablation shows this does not change the ranking.
 
@@ -56,7 +56,7 @@ Paired tests (Holm-corrected over the 3 comparisons):
 
 Each has `experiment_config.json` (with git commit), `results.csv`, `aggregate.csv`, `paired_tests.csv` and per-run logs.
 
-## Update: independent storage and bandwidth (Sohan's choice: seeded random generation)
+## Update: independent storage and bandwidth (seeded random generation)
 
 Storage and bandwidth are now drawn per task, independently of RAM, CPU and each other (`parser/ResourceDemandModel.java`, commit 1d2af43):
 storage ~ LogNormal(median 2,048 MB, sigma 1.0) clamped to [100 MB, 100 GiB]; bandwidth ~ LogNormal(median 100 Mbps, sigma 1.0) clamped to [1, 1,000 Mbps].

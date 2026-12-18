@@ -1,12 +1,12 @@
 ---
-# ── Namespace ─────────────────────────────────────────────────────────────────
+# Namespace
 apiVersion: v1
 kind: Namespace
 metadata:
   name: saco
 
 ---
-# ── ConfigMap ─────────────────────────────────────────────────────────────────
+# ConfigMap
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -18,7 +18,7 @@ data:
   SPRING_PROFILES_ACTIVE: "production"
 
 ---
-# ── Deployment ────────────────────────────────────────────────────────────────
+# Deployment
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -73,7 +73,7 @@ spec:
             periodSeconds: 30
 
 ---
-# ── Service ───────────────────────────────────────────────────────────────────
+# Service
 apiVersion: v1
 kind: Service
 metadata:
@@ -89,7 +89,7 @@ spec:
   type: ClusterIP
 
 ---
-# ── ServiceAccount ────────────────────────────────────────────────────────────
+# ServiceAccount
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -97,7 +97,7 @@ metadata:
   namespace: saco
 
 ---
-# ── ClusterRole (for scheduler extender) ─────────────────────────────────────
+# ClusterRole (for scheduler extender)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -125,7 +125,7 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 
 ---
-# ── KubeSchedulerConfiguration extender config ───────────────────────────────
+# KubeSchedulerConfiguration extender config
 # Apply with: kubectl apply -f k8s/saco-all.yaml
 # Then restart kube-scheduler with this config to activate SACO scheduling.
 #

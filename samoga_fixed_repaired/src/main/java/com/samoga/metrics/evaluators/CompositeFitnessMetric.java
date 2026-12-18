@@ -14,7 +14,7 @@ import com.samoga.encoder.DecimalEncoder;
  */
 public class CompositeFitnessMetric {
 
-    // ── Default weights (must sum to 1.0) ────────────────────────────────────
+    // Default weights (must sum to 1.0)
     public static final double W_CPU      = 0.40;
     public static final double W_RAM      = 0.20;
     public static final double W_STORAGE  = 0.15;
@@ -90,7 +90,7 @@ public class CompositeFitnessMetric {
     }
 
     /**
-     * Full detailed breakdown — used for the thesis metrics table and
+     * Full detailed breakdown - used for the thesis metrics table and
      * for the convergence CSV output.
      */
     public static FitnessBreakdown computeDetailed(

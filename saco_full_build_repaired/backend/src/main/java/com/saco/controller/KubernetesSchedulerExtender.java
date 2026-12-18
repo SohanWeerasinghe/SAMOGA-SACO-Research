@@ -71,7 +71,7 @@ public class KubernetesSchedulerExtender {
             for (JsonNode node : nodes.get("items")) {
                 String nodeName = node.path("metadata").path("name").asText("unknown");
 
-                // Simple capacity check — in production, compare against
+                // Simple capacity check - in production, compare against
                 // live Prometheus metrics from TelemetryService
                 double availCpu = node.at("/status/allocatable/cpu")
                         .asDouble(4.0);
@@ -116,7 +116,7 @@ public class KubernetesSchedulerExtender {
                 JsonNode node = nodes.get("items").get(i);
                 String name   = node.path("metadata").path("name").asText("node-" + i);
 
-                // Score based on available resources — lower utilization = higher score
+                // Score based on available resources - lower utilization = higher score
                 // In production, pull from TelemetryService.getLatestMetrics()
                 double cpuUtil = node.at("/status/conditions")
                         .asDouble(0.5);
@@ -129,7 +129,7 @@ public class KubernetesSchedulerExtender {
         return ResponseEntity.ok(scores);
     }
 
-    // ─── Kubernetes resource parsers ──────────────────────────────────────────
+    // Kubernetes resource parsers
 
     private double parseCpu(String cpuStr) {
         if (cpuStr == null) return 0.1;

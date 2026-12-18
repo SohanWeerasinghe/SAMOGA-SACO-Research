@@ -3,25 +3,12 @@ package com.samoga.metrics.evaluators;
 import com.samoga.encoder.DecimalEncoder;
 
 /**
- * Metric 1 — Makespan
+ * Makespan: the finish time of the busiest VM.
  *
- * The time at which the last task finishes across all VMs.
- * This is the most widely used single metric in cloud scheduling literature
- * and is the PRIMARY metric optimised by greedy baselines (Min-Min, SJF).
+ *   makespan = max over VMs v of sum(taskLength[t] / vmMips[v]) for tasks t on v
  *
- * Formula:
- *   Makespan = max over all VMs v of { sum of (taskLength[t] / vmMips[v]) for all tasks t on v }
- *
- * Why it's in the thesis:
- *   Proves Gap 1 — shows that SAMOGA achieves competitive makespan while ALSO
- *   balancing RAM, Storage, and BW. Baselines like Min-Min win ONLY on makespan
- *   but sacrifice all other resources. This metric + CV together tell the full story.
- *
- * Expected result (50K tasks, 200 VMs, Google Traces):
- *   Min-Min:      177.83 s  ← lowest makespan but worst JFI
- *   SJF:          186.25 s
- *   Standard-GA:  364.11 s
- *   SAMOGA:       351.31 s  ← 3.5% better than StdGA while also best RAM-CV
+ * Greedy baselines such as Min-Min optimise this alone, so it is reported next
+ * to the balance and fairness metrics.
  */
 public class MakespanMetric {
 

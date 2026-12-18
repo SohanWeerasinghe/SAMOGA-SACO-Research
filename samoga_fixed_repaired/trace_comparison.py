@@ -10,7 +10,7 @@ from datetime import datetime
 
 
 
-# ─── CLI ──────────────────────────────────────────────────────────────────────
+# CLI
 ap = argparse.ArgumentParser()
 ap.add_argument("--trace",  default=os.path.expanduser("~/trace_correct.csv"))
 ap.add_argument("--tasks",  type=int, default=50000)
@@ -31,7 +31,7 @@ print(f"\n{'='*60}")
 print(f"  SAMOGA vs Baselines  |  Tasks={N:,}  VMs={M}")
 print(f"{'='*60}\n")
 
-# ─── Load trace CSV ───────────────────────────────────────────────────────────
+# Load trace CSV
 print(f"Loading trace: {args.trace}")
 task_mips, task_ram, task_len, task_storage, task_bw = [], [], [], [], []
 
@@ -66,12 +66,12 @@ task_bw = np.array(task_bw)
 task_len = np.array(task_len, dtype=float)
 print(f"Loaded {N:,} tasks\n")
 
-# ─── VM fleet ─────────────────────────────────────────────────────────────────
+# VM fleet
 rng = np.random.default_rng(99)
 r = rng.random(M)
 vm_mips = np.where(r<0.5, 1000.0, np.where(r<0.8, 2000.0, 4000.0))
 
-# ─── Objective evaluator ──────────────────────────────────────────────────────
+# Objective evaluator
 def evaluate(chrom, execution_scales=None):
     vf = np.zeros(M)
     lengths = task_len if execution_scales is None else task_len * execution_scales
@@ -99,7 +99,7 @@ def calc_rsi(chrom, trials=30):
     cv = fa.std()/fa.mean() if fa.mean() > 0 else 0
     return float(max(0.0, 1.0-cv))
 
-# ─── Baselines ────────────────────────────────────────────────────────────────
+# Baselines
 def run_mct():
     """Assign each task to the VM that finishes it earliest."""
     vf=np.zeros(M); ch=np.zeros(N,dtype=int)
@@ -108,7 +108,7 @@ def run_mct():
     return ch
 
 def run_sjf():
-    """Shortest Job First — sort tasks by length, assign greedily."""
+    """Shortest Job First - sort tasks by length, assign greedily."""
     order=np.argsort(task_len)          # shortest first
     vf=np.zeros(M); ch=np.zeros(N,dtype=int)
     for t in order:
@@ -177,7 +177,7 @@ def run_ga(shade=False, gen_callback=None):
 
     return bc, conv, float(cra.mean()), float(mra.mean())
 
-# ─── Run all algorithms ───────────────────────────────────────────────────────
+# Run all algorithms
 results = {}
 all_conv = {}
 
@@ -221,10 +221,10 @@ for name, func, is_shade in algorithms:
     }
     if conv: all_conv[name]=conv
 
-    print(f"  ✓ Fitness={met['fitness']:.6f}  Makespan={met['makespan']:.2f}s  "
+    print(f"  Fitness={met['fitness']:.6f}  Makespan={met['makespan']:.2f}s  "
           f"RAM-CV={met['ram_cv']:.4f}  JFI={met['jfi']:.4f}  RSI={rsi}  [{elapsed}s]")
 
-# ─── Print comparison table ───────────────────────────────────────────────────
+# Print comparison table
 print(f"\n\n{'='*80}")
 print(f"  RESULTS TABLE  (Tasks={N:,}  VMs={M}  legacy task_events input; derived resource proxies)")
 print(f"{'='*80}")
@@ -243,14 +243,14 @@ for name,r in results.items():
     improv=(r['fitness']-sam)/r['fitness']*100
     print(f"    vs {name:<15}: {improv:+.2f}% fitness improvement")
 
-# ─── Write CSVs ───────────────────────────────────────────────────────────────
+# Write CSVs
 ts=datetime.now().strftime("%Y%m%d_%H%M%S")
 
 # Main results table
 with open(f"{args.out}/comparison_{ts}.csv","w",newline='') as f:
     w=csv.DictWriter(f,fieldnames=list(next(iter(results.values())).keys()))
     w.writeheader(); w.writerows(results.values())
-print(f"\n✓ {args.out}/comparison_{ts}.csv")
+print(f"\n{args.out}/comparison_{ts}.csv")
 
 # Convergence data (GA algorithms only)
 max_g=max((len(v) for v in all_conv.values()),default=0)
@@ -263,7 +263,7 @@ if max_g>0:
             sv=sa[i]['fitness'] if i<len(sa) else sa[-1]['fitness']
             gv=sg[i]['fitness'] if i<len(sg) else (sg[-1]['fitness'] if sg else sv)
             w.writerow([i,gv,sv])
-    print(f"✓ {args.out}/convergence_{ts}.csv")
+    print(f"{args.out}/convergence_{ts}.csv")
 
-print(f"\n✓ Done. Run next:")
+print(f"\nDone. Run next:")
 print(f"  python scripts/visualize.py {args.out}/")

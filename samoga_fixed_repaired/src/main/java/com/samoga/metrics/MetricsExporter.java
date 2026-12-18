@@ -10,14 +10,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Metrics Exporter — writes SAMOGA experiment results to CSV files
+ * Metrics Exporter - writes SAMOGA experiment results to CSV files
  * for downstream Python visualization (heatmaps, convergence graphs).
  *
  * <p>Produces three files per experiment run:
  * <ol>
- *   <li>{@code convergence_TIMESTAMP.csv} — per-generation fitness and SHADE parameters</li>
- *   <li>{@code schedule_TIMESTAMP.csv}    — final task→VM mapping for heatmap rendering</li>
- *   <li>{@code rsi_TIMESTAMP.csv}         — per-trial fitness under noise injection</li>
+ *   <li>{@code convergence_TIMESTAMP.csv} - per-generation fitness and SHADE parameters</li>
+ *   <li>{@code schedule_TIMESTAMP.csv}    - final task→VM mapping for heatmap rendering</li>
+ *   <li>{@code rsi_TIMESTAMP.csv}         - per-trial fitness under noise injection</li>
  * </ol>
  */
 public class MetricsExporter {

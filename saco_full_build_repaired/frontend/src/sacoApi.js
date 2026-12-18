@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react'
 
 /**
- * useJobSocket — subscribes to /topic/jobs/{jobId} via STOMP over SockJS.
+ * useJobSocket - subscribes to /topic/jobs/{jobId} via STOMP over SockJS.
  * Calls onMessage(msg) for every incoming frame.
  * Automatically disconnects on jobId change or unmount.
  *
@@ -52,7 +52,7 @@ export function useJobSocket(jobId, onMessage) {
 }
 
 /**
- * sacoApi — thin fetch wrapper for SACO REST endpoints.
+ * sacoApi - thin fetch wrapper for SACO REST endpoints.
  */
 export const sacoApi = {
   async health() {

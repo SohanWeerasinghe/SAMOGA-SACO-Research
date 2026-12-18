@@ -9,7 +9,7 @@ import java.util.Random;
  * <p>Replaces the traditional O(N×M) binary matrix representation with a compact
  * integer array of length N, where each element holds the VM index assigned to
  * that task. Memory usage scales linearly with task count, not with the task×VM
- * product, enabling schedules with 400,000+ tasks to fit in heap.
+ * product.
  *
  * <p>Example (4 tasks, 3 VMs):
  * <pre>
@@ -21,8 +21,8 @@ import java.util.Random;
  *   Task3     0    0    1   → VM2
  * </pre>
  *
- * <p>At 400,000 tasks × 500 VMs, binary uses 200M integers; decimal uses 400K.
- * That is a 500× memory reduction.
+ * <p>For example, 400,000 tasks and 500 VMs need 200M integers as a matrix
+ * and 400K as a decimal array.
  */
 public class DecimalEncoder {
 
@@ -71,7 +71,7 @@ public class DecimalEncoder {
     }
 
     /**
-     * Round-robin initialization — good for load-balance starting point.
+     * Round-robin initialization - good for load-balance starting point.
      * Task i → VM (i % numVms).
      */
     public void initRoundRobin() {

@@ -15,7 +15,7 @@ public class StochasticNoiseInjector {
     private final double noiseLevel;   // fraction of MIPS to perturb, e.g. 0.10 = ±10%
     private final Random rng;
 
-    // We perturb a copy of the MIPS array — never the original
+    // We perturb a copy of the MIPS array - never the original
     private final double[] originalMips;
     private final double[] perturbedMips;
     private final int numTasks;

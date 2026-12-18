@@ -37,7 +37,7 @@ public class SamogaOrchestrationService {
     private final Map<String, Double> bestFitnessTracker
             = new ConcurrentHashMap<>();
 
-    // ─── Public API ──────────────────────────────────────────────────────────
+    // Public API
 
     /**
      * Submit an optimization job asynchronously.
@@ -108,7 +108,7 @@ public class SamogaOrchestrationService {
         }
     }
 
-    // ─── Core optimization logic ─────────────────────────────────────────────
+    // Core optimization logic
 
     private OptimizeResponse runOptimization(String jobId, OptimizeRequest req) {
         long startMs = System.currentTimeMillis();
@@ -116,7 +116,7 @@ public class SamogaOrchestrationService {
         int n = req.tasks.size();
         int m = req.vms.size();
 
-        // ── Extract resource arrays from payloads ──────────────────────────
+        // Extract resource arrays from payloads
         double[] taskMips      = new double[n];
         double[] taskRamMb     = new double[n];
         double[] taskStorageMb = new double[n];
@@ -187,7 +187,7 @@ public class SamogaOrchestrationService {
         com.samoga.encoder.DecimalEncoder best = engine.optimize();
         int[] chromosome = best.getChromosome();
 
-        // ── Build response ─────────────────────────────────────────────────
+        // Build response
         OptimizeResponse resp = new OptimizeResponse();
         resp.jobId    = jobId;
         resp.status   = "COMPLETE";
@@ -219,7 +219,7 @@ public class SamogaOrchestrationService {
         return resp;
     }
 
-    // ─── Simulation (replace with real engine) ────────────────────────────────
+    // Simulation (replace with real engine)
 
     private int[] simulateOptimization(int n, int m,
             double[] taskMips, double[] taskLength, double[] vmMips,
@@ -280,7 +280,7 @@ public class SamogaOrchestrationService {
         return bd;
     }
 
-    // ─── WebSocket push ───────────────────────────────────────────────────────
+    // WebSocket push
 
     private void pushLiveUpdate(String jobId, int gen, double fitness,
                                  double cr, double mr) {

@@ -3,31 +3,15 @@ package com.samoga.metrics.evaluators;
 import com.samoga.encoder.DecimalEncoder;
 
 /**
- * Metric 3 — Deadline Violation Rate (DVR)
+ * Deadline violation rate (DVR): the share of VMs whose finish time is past a
+ * deadline, as a percentage.
  *
- * The fraction of VMs whose accumulated finish time exceeds a defined deadline.
- * Expressed as a percentage (0–100%).
+ *   deadline = referenceMinimum * deadlineMultiplier   (1.5 by default)
+ *   DVR = (VMs with finishTime > deadline) / totalVMs * 100
  *
- * Deadline definition:
- *   The deadline is set as a multiple of the theoretical minimum makespan:
- *     deadline = referenceMinimum × deadlineMultiplier
- *
- *   Typical multiplier: 1.5 (tasks must finish within 1.5× the ideal time)
- *   A tighter multiplier (e.g. 1.2) makes the metric harder to satisfy.
- *
- * Formula:
- *   DVR = (number of VMs with finishTime > deadline) / totalVMs × 100%
- *
- * Why it's in the thesis:
- *   Proves Gap 1 and Gap 4. A schedule with good makespan can still have high
- *   DVR if a few VMs are massively overloaded (long tail). SAMOGA's fairness
- *   mechanism (anti-starvation aging) reduces the chance of any single VM
- *   accumulating too much work. Under noise (Gap 4), DVR increases for all
- *   algorithms — the percentage point increase is the Gap 4 stability metric.
- *
- * How to use in the thesis table:
- *   Report DVR_clean (no noise) and DVR_noisy (mean over 30 trials ±10% noise).
- *   DVR_pp_increase = DVR_noisy - DVR_clean (percentage point increase).
+ * A schedule with a good makespan can still have a high DVR if a few VMs are
+ * overloaded. Under noise, report DVR with and without noise and the
+ * difference in percentage points.
  */
 public class DeadlineViolationMetric {
 

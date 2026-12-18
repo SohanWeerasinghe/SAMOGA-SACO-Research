@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * TelemetryService — scrapes live metrics from Prometheus or Kubernetes Metrics API.
+ * TelemetryService - scrapes live metrics from Prometheus or Kubernetes Metrics API.
  *
  * In production, configure prometheus.url in application.properties.
  * Falls back to synthetic metrics when Prometheus is unavailable (dev mode).
@@ -27,7 +27,7 @@ public class TelemetryService {
     private final WebClient           webClient     = WebClient.create();
     private final Random              rng           = new Random();
 
-    // ─── Scheduled scrape ────────────────────────────────────────────────────
+    // Scheduled scrape
 
     @Scheduled(fixedDelayString = "${saco.telemetry.interval-ms:15000}")
     public void scrapeMetrics() {
@@ -38,7 +38,7 @@ public class TelemetryService {
         }
     }
 
-    // ─── Prometheus scrape ────────────────────────────────────────────────────
+    // Prometheus scrape
 
     private void scrapePrometheus() {
         // Query Prometheus HTTP API for key metrics
@@ -57,7 +57,7 @@ public class TelemetryService {
                     .block();
                 latestMetrics.put(query, body);
             } catch (Exception e) {
-                // Prometheus unreachable — use synthetic
+                // Prometheus unreachable - use synthetic
                 generateSyntheticMetrics();
                 return;
             }
@@ -66,7 +66,7 @@ public class TelemetryService {
         latestMetrics.put("scrapeTime", System.currentTimeMillis());
     }
 
-    // ─── Synthetic metrics (dev mode) ────────────────────────────────────────
+    // Synthetic metrics (dev mode)
 
     private void generateSyntheticMetrics() {
         latestMetrics.put("source",       "synthetic");

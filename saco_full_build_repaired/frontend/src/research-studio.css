@@ -25,7 +25,7 @@
 }
 
 
-/* Step 259I — multi-seed research dashboard */
+/* Multi-seed dashboard */
 .multiseed-input-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 260px));

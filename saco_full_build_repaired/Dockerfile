@@ -1,4 +1,4 @@
-# ── Stage 1: Build ───────────────────────────────────────────────────────────
+# Stage 1: Build
 FROM maven:3.9-eclipse-temurin-17 AS build
 
 WORKDIR /build
@@ -16,7 +16,7 @@ COPY ${SAMOGA_JAR} libs/samoga-framework-1.0.0.jar
 COPY backend/src ./src
 RUN mvn clean package -DskipTests -q
 
-# ── Stage 2: Runtime ─────────────────────────────────────────────────────────
+# Stage 2: Runtime
 FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app

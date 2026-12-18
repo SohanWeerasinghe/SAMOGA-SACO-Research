@@ -15,10 +15,14 @@ npm test
 
 For screenshots/traces of failures: `npx playwright show-report`. Results are written under `saco-e2e/test-results` and `saco-e2e/playwright-report`.
 
-## Scope and caveats
+## Scope
 
-18 browser-level checks for navigation, experiment configuration, API failure feedback, live job submission, results, seven chart panels and SVG export, workload CSV, browser storage persistence, a three-algorithm one-seed batch, mobile overflow, keyboard landmarks and endpoint availability. This suite creates browser-local test data and triggers real optimizer jobs. It does not overwrite project datasets or source files. Tests use isolated browser contexts per test. WebSocket delivery and concurrent multi-tab recovery are not certified by this suite; test 18 only probes a likely endpoint and reports its availability. Cross-browser testing and automated WCAG audits are not included. Tests can expose genuine bugs; do not assume all pass. Keep screenshots and traces for failures.
+18 browser tests covering navigation, experiment setup, API error messages, job
+submission, the results page and its seven charts, SVG export, workload CSV
+import, browser storage, a one-seed run of all three algorithms, mobile layout,
+keyboard landmarks and endpoint availability.
 
-Some selectors may need updating if your local UI differs from the uploaded source. Do not weaken assertions to make failing tests pass. A test's success is not proof of algorithm correctness beyond the observed UI workflow.
-
-Do not commit `node_modules`, test outputs, or browser binaries. Add `.gitignore` entries for `saco-e2e/node_modules/`, `saco-e2e/test-results/`, and `saco-e2e/playwright-report/` before committing test sources.
+The tests start real optimiser jobs and save test data in the browser's local
+storage only. They do not change project files. WebSocket delivery, several
+tabs at once, other browsers and full accessibility audits are not covered.
+Passing tests check the UI workflow, not the correctness of the algorithm.

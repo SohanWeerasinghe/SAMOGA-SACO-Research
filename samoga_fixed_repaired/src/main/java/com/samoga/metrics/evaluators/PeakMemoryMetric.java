@@ -3,47 +3,18 @@ package com.samoga.metrics.evaluators;
 import com.samoga.encoder.DecimalEncoder;
 
 /**
- * Metric 8 — Peak Memory Usage (MB)
+ * Memory metrics.
  *
- * Measures the maximum RAM load on any single VM across the schedule.
- * Also measures the ENCODING memory — how much heap the chromosome itself
- * consumes — comparing SAMOGA's O(N) decimal encoder against the traditional
- * O(N×M) binary matrix used in prior literature.
+ * (A) Peak RAM: the largest total RAM demand placed on one VM (MB).
+ *     peakRamMb = max over VMs v of sum(taskRam[t]) for tasks t on v
  *
- * Two distinct sub-metrics:
- *
- * (A) Schedule Peak RAM — Max RAM load on any VM (MB)
- *     peakRamMb = max over all VMs v of { sum of taskRam[t] for tasks t on v }
- *
- *     Used to prove Gap 1: a CPU-only scheduler (Min-Min) can stack all
- *     RAM-heavy tasks onto one VM, causing its RAM to exceed physical capacity.
- *     SAMOGA's RAM-CV objective prevents this by penalising imbalance.
- *
- * (B) Encoding Memory — Heap consumed by the chromosome representation (bytes)
- *     Decimal (SAMOGA):  N × 4 bytes          → O(N)
- *     Binary (baselines): N × M × 4 bytes     → O(N × M)
- *
- *     Used to prove Gap 3: at 400,000 tasks × 500 VMs, binary encoding
- *     requires 800 MB for the chromosome alone, before any computation.
- *     SAMOGA's decimal encoder requires only 1.6 MB — a 500× reduction.
- *
- * Why it's in the thesis:
- *   Gap 1: peakRamMb shows a schedule can be CPU-optimal but memory-unsafe.
- *   Gap 3: encodingMemoryBytes shows SAMOGA can scale where baselines cannot.
- *   Both metrics appear in the same table — one row per algorithm and scale.
- *
- * Expected results at 50K tasks, 200 VMs, Google Traces:
- *   Encoding memory (all algorithms using DecimalEncoder): 200 KB
- *   Equivalent binary matrix:                             40 MB
- *   Reduction:                                            200×
- *
- *   Peak RAM per VM (schedule metric — depends on assignment):
- *   Min-Min:      high (stacks RAM-heavy tasks on fast VMs)
- *   SAMOGA:       lower (RAM-CV objective distributes RAM evenly)
+ * (B) Encoding memory: heap used by the chromosome.
+ *     Decimal encoding:      N * 4 bytes      (O(N))
+ *     Binary task x VM grid: N * M * 4 bytes  (O(N * M))
  */
 public class PeakMemoryMetric {
 
-    // ── (A) Schedule Peak RAM ─────────────────────────────────────────────────
+    // (A) Schedule Peak RAM
 
     public static class PeakRamResult {
         /** Max RAM load on any single VM (MB) */
@@ -54,7 +25,7 @@ public class PeakMemoryMetric {
         public final double meanVmRamMb;
         /** Peak-to-mean ratio: how much worse the busiest VM is vs average */
         public final double peakToMeanRatio;
-        /** Total RAM demanded by all tasks (MB) — same for all algorithms */
+        /** Total RAM demanded by all tasks (MB) - same for all algorithms */
         public final double totalTaskRamMb;
 
         public PeakRamResult(double peak, int peakIdx, double mean, double total) {
@@ -124,7 +95,7 @@ public class PeakMemoryMetric {
         return new PeakRamResult(peak, peakIdx, s / numVms, total);
     }
 
-    // ── (B) Encoding Memory ───────────────────────────────────────────────────
+    // (B) Encoding Memory
 
     public static class EncodingMemoryResult {
         /** Heap used by the decimal encoder (bytes): N × 4 */
@@ -180,7 +151,7 @@ public class PeakMemoryMetric {
         return results;
     }
 
-    // ── (C) Runtime heap snapshot ─────────────────────────────────────────────
+    // (C) Runtime heap snapshot
 
     /**
      * Capture the JVM's current used heap in MB.
@@ -206,7 +177,7 @@ public class PeakMemoryMetric {
         return rt.totalMemory() - rt.freeMemory();
     }
 
-    // ── Utility ───────────────────────────────────────────────────────────────
+    // Utility
 
     private static String humanReadable(long bytes) {
         if (bytes < 1024)             return bytes + " B";

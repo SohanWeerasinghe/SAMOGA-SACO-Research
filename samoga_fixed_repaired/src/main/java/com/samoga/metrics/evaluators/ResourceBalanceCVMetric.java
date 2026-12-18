@@ -3,29 +3,12 @@ package com.samoga.metrics.evaluators;
 import com.samoga.encoder.DecimalEncoder;
 
 /**
- * Metric 2 — Resource Utilisation Balance (Coefficient of Variation)
+ * Resource balance as a coefficient of variation (CV), computed separately for
+ * RAM, storage and bandwidth:
  *
- * Measures how evenly each resource (RAM, Storage, Bandwidth) is distributed
- * across VMs. Computed separately for each resource dimension.
- *
- * Formula:
  *   CV(resource) = stdDev(load per VM) / mean(load per VM)
  *
- *   CV = 0.0  → perfectly balanced (all VMs carry identical load)
- *   CV > 0.5  → severely imbalanced (some VMs massively overloaded)
- *
- * Why it's in the thesis:
- *   Proves Gap 1 — CPU-only schedulers (Min-Min, SJF) produce CV > 0.59 for RAM
- *   because they never consider memory. SAMOGA explicitly minimises RAM-CV,
- *   Storage-CV, and BW-CV in the composite objective, achieving RAM-CV = 0.0906
- *   vs SJF's 0.5939. This is the core multi-resource novelty claim.
- *
- * Expected results (50K tasks, 200 VMs, Google Traces):
- *   Min-Min:     RAM-CV=0.1175  (ignores RAM entirely)
- *   SJF:         RAM-CV=0.5939  (worst — task order destroys balance)
- *   Round-Robin: RAM-CV=0.1107  (decent by accident)
- *   Standard-GA: RAM-CV=0.1122
- *   SAMOGA:      RAM-CV=0.0906  ← BEST — 22.9% better than Min-Min
+ * 0 means every VM carries the same load; larger values mean more imbalance.
  */
 public class ResourceBalanceCVMetric {
 
@@ -33,7 +16,7 @@ public class ResourceBalanceCVMetric {
         public final double ramCV;
         public final double storageCV;
         public final double bandwidthCV;
-        /** Mean of the three resource CVs — single summary value for tables */
+        /** Mean of the three resource CVs - single summary value for tables */
         public final double meanCV;
 
         public CVResult(double ram, double storage, double bw) {
@@ -110,25 +93,15 @@ public class ResourceBalanceCVMetric {
         );
     }
 
-    // ── Metric 2a — BW-CV standalone ─────────────────────────────────────────
+    // Metric 2a - BW-CV standalone
 
     /**
-     * Compute ONLY the Bandwidth CV for a schedule.
+     * Bandwidth CV on its own: stdDev(Mbps load per VM) / mean(Mbps load per VM).
      *
-     * BW-CV = stdDev(Mbps load per VM) / mean(Mbps load per VM)
-     *
-     * Why reported separately:
-     *   Bandwidth is the resource most consistently ignored in the literature.
-     *   Reporting BW-CV as its own column in the thesis table directly
-     *   demonstrates that SAMOGA is the only algorithm actively balancing it.
-     *   Baselines such as Min-Min and SJF have no bandwidth term in their
-     *   objective, so their BW-CV is purely accidental — often worse than
-     *   Round-Robin's trivial distribution.
-     *
-     * @param schedule   task→VM assignment
+     * @param schedule   task to VM assignment
      * @param taskBwMbps bandwidth demand per task in Mbps
      * @param numVms     number of VMs
-     * @return BW-CV ∈ [0, ∞);  0 = perfectly balanced
+     * @return BW-CV, 0 or more; 0 means perfectly balanced
      */
     public static double computeBwCV(DecimalEncoder schedule,
                                       double[]        taskBwMbps,

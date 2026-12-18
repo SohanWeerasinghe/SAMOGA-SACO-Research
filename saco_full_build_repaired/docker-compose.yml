@@ -2,7 +2,7 @@ version: "3.9"
 
 services:
 
-  # ── SACO Spring Boot API ──────────────────────────────────────────────────
+  # SACO Spring Boot API
   saco-api:
     build:
       context: .
@@ -25,7 +25,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── React Admin Console ───────────────────────────────────────────────────
+  # React Admin Console
   saco-console:
     image: node:20-alpine
     container_name: saco-console
@@ -42,7 +42,7 @@ services:
     depends_on:
       - saco-api
 
-  # ── Prometheus (live telemetry) ───────────────────────────────────────────
+  # Prometheus (live telemetry)
   prometheus:
     image: prom/prometheus:latest
     container_name: saco-prometheus
@@ -54,7 +54,7 @@ services:
       - saco-net
     restart: unless-stopped
 
-  # ── Grafana (optional dashboards) ────────────────────────────────────────
+  # Grafana (optional dashboards)
   grafana:
     image: grafana/grafana:latest
     container_name: saco-grafana

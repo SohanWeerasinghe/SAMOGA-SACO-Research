@@ -1,89 +1,53 @@
-# SACO — SAMOGA Autonomous Cloud Orchestrator
+# SACO
 
-Production engineering shell around the SAMOGA research engine.
+SACO (SAMOGA Autonomous Cloud Orchestrator) is a web control plane around the
+SAMOGA scheduler. The backend is a Spring Boot API that runs SAMOGA from
+`backend/libs/samoga-framework-1.0.0.jar`, checks capacity and simulates the
+resulting schedule. The frontend is a React console for building experiments
+and looking at the results.
 
-## Project Structure
+## Layout
 
 ```
-saco/
-├── backend/                          Spring Boot control plane (Java 17)
-│   ├── pom.xml
-│   ├── libs/  ← put samoga-framework-1.0.0.jar here
-│   └── src/main/java/com/saco/
-│       ├── SacoApplication.java
-│       ├── config/WebSocketConfig.java
-│       ├── controller/OptimizeController.java
-│       ├── controller/KubernetesSchedulerExtender.java
-│       ├── model/Models.java
-│       ├── service/SamogaOrchestrationService.java
-│       ├── service/ClusterStateService.java
-│       └── service/TelemetryService.java
-├── frontend/                         React + Vite + Recharts
-│   ├── src/main.jsx
-│   ├── src/SacoConsole.jsx
-│   └── src/sacoApi.js
-├── k8s/saco-all.yaml
-├── Dockerfile
-├── docker-compose.yml
-├── prometheus.yml
-└── start.sh
+backend/     Spring Boot API (Java 17)
+  libs/      SAMOGA jar used by the backend
+frontend/    React + Vite console
+k8s/         Example Kubernetes manifests
+Dockerfile, docker-compose.yml, prometheus.yml
+start.sh     Builds and starts backend and console
 ```
 
-## Quick Start (3 commands)
+## Run
 
 ```bash
-# 1. Place SAMOGA jar
-mkdir -p backend/libs
-cp /path/to/samoga-framework-1.0.0.jar backend/libs/
-
-# 2. Start everything
-chmod +x start.sh && bash start.sh
-
-# 3. Open
-# API     → http://localhost:8080/api/v1/health
-# Console → http://localhost:3000
+cd backend && mvn clean package && cd ..
+bash start.sh
 ```
 
-## Or with Docker Compose
+The API runs on http://localhost:8080 (health check at `/api/v1/health`) and
+the console on http://localhost:3000. With Docker:
 
 ```bash
 docker compose up --build
-# API :8080  Console :3000  Prometheus :9090  Grafana :3001
 ```
 
-## Run Tests
+Tests: `cd backend && mvn test`.
 
-```bash
-cd backend && mvn test
-```
+## Main endpoints
 
-## Key Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
+| Method | Path | Purpose |
+|--------|------|---------|
 | GET  | /api/v1/health | Health check |
-| POST | /api/v1/optimize | Submit job (mode=sync/async) |
-| GET  | /api/v1/jobs/{id} | Poll job status |
-| GET  | /api/v1/jobs/{id}/result | Get completed schedule |
-| POST | /api/v1/tasks/batch | Enqueue tasks |
-| POST | /api/v1/cluster/nodes | Register live node |
+| POST | /api/v1/optimize | Submit a job (sync or async) |
+| GET  | /api/v1/jobs/{id} | Job status |
+| GET  | /api/v1/jobs/{id}/result | Finished schedule |
+| POST | /api/v1/tasks/batch | Queue tasks |
+| POST | /api/v1/cluster/nodes | Register a node |
 | GET  | /api/v1/cluster/state | Cluster snapshot |
-| POST | /api/v1/cluster/optimize-now | Optimize now |
-| WS   | /ws → /topic/jobs/{id} | Live updates (STOMP) |
-| POST | /scheduler/filter | k8s scheduler extender |
-| POST | /scheduler/prioritize | k8s node scoring |
+| POST | /api/v1/cluster/optimize-now | Optimise the queued tasks now |
+| WS   | /ws, topic /topic/jobs/{id} | Job updates (STOMP) |
+| POST | /scheduler/filter, /scheduler/prioritize | Kubernetes scheduler extender |
 
-## Wire in real SAMOGA engine
-
-In SamogaOrchestrationService.java, find the TODO block and uncomment:
-
-```java
-MultiResourceObjective objective = new MultiResourceObjective(n, m)
-    .setTaskMips(taskMips).setTaskRamMb(taskRamMb)
-    ...
-SamogaEngine engine = new SamogaEngine(n, m, objective, config);
-DecimalEncoder best = engine.optimize();
-int[] chromosome = best.getChromosome();
-```
-
-Then delete the simulateOptimization() call below it and rebuild.
+The Kubernetes and Prometheus parts are examples and were not tested on a real
+cluster. See `SACO_CONSOLE_GUIDE.md` for a walk-through of the console and the
+capacity checks.

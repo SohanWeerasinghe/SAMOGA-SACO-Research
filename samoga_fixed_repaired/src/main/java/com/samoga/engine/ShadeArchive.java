@@ -90,7 +90,7 @@ public class ShadeArchive {
 
     /**
      * Sample mutation rate MR for the current generation.
-     * Drawn from Cauchy C(μMR, 0.1) — heavy tails allow occasional large jumps.
+     * Drawn from Cauchy C(μMR, 0.1) - heavy tails allow occasional large jumps.
      *
      * @return clamped mutation rate in [MR_MIN, MR_MAX]
      */
