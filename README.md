@@ -29,7 +29,6 @@ It has two parts:
 | `saco-e2e/` | Playwright end-to-end tests for the SACO console. |
 | `checks/` | Cross-component verification scripts (`run_checks.py`). |
 | `fixtures/` | Example requests and verified results for SACO. |
-| `research-writing/` | Draft notes for the results chapter. |
 | `research-tools/`, `research-workloads/` | Synthetic workload generator, the generated cross-workload task/VM sets, and significance analysis. |
 | `experiments/` | Summary CSVs of the synthetic cross-workload experiments. |
 | `results/` | Summary of the final Alibaba experiments (see [results/README.md](results/README.md)). |

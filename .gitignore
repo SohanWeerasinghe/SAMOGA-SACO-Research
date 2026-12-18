@@ -37,3 +37,8 @@ batch_task.tar.gz
 # Run outputs
 **/output/
 *.log
+
+# Check outputs (recreated by checks/run_checks.py)
+checks/python-run-*/
+checks/http_response.json
+checks/capacity-http-result.json

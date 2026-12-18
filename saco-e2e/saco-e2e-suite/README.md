@@ -1,15 +1,13 @@
 # SACO browser E2E suite
 
-Tests were authored against the user-uploaded SACO React source (Oct 31, 2026). Run on your Mac with backend :8081 and frontend :3000 running.
+Playwright tests for the SACO React console. Start the backend on :8081 and the frontend on :3000 first.
 
 ## Install
 
-From the SACO project root:
+From the repository root:
 
 ```
-mkdir -p saco-e2e
-unzip -oq "$HOME/Downloads/saco-e2e-suite.zip" -d saco-e2e
-cd saco-e2e
+cd saco-e2e/saco-e2e-suite
 npm install
 npx playwright install chromium
 npm test

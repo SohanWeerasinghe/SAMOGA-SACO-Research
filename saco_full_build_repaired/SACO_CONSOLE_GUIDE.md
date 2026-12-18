@@ -3,11 +3,10 @@
 Includes updated standalone SAMOGA source + framework JAR, SACO backend + runnable backend JAR, React console, capacity validator, assignment import bridge, standalone capacity optimization page, fixtures and checks. No separate patch installation is needed.
 
 ## Start on macOS
-Stop the earlier frontend and backend with Ctrl+C in their terminals first.
+Build the backend first (see the main README).
 
 ```bash
-unzip -o "$HOME/Downloads/SACO_Complete.zip" -d "$HOME/Downloads/SACO_Complete"
-cd "$HOME/Downloads/SACO_Complete"
+# from the repository root
 bash start.sh
 ```
 
@@ -23,7 +22,7 @@ Other interfaces remain at http://localhost:8080/capacity.html and /assignment-i
 ## All checks
 In another terminal:
 ```bash
-cd "$HOME/Downloads/SACO_Complete"
+# from the repository root
 python3 -m venv .checks-venv
 source .checks-venv/bin/activate
 python -m pip install -r requirements-checks.txt
@@ -40,7 +39,7 @@ Note: `backend/libs/samoga-framework-1.0.0.jar` is a copy of an earlier SAMOGA b
 ## Rebuild after later source changes
 Build SAMOGA, copy its JAR to SACO, then build SACO:
 ```bash
-cd "$HOME/Downloads/SACO_Complete/samoga_fixed_repaired"
+cd samoga_fixed_repaired
 mvn clean package -DskipTests
 cp target/samoga-framework-1.0.0.jar ../saco_full_build_repaired/backend/libs/
 cd ../saco_full_build_repaired/backend
