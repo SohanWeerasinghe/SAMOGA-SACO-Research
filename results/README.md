@@ -1,0 +1,33 @@
+# Results summary
+
+Final Alibaba 2018 experiments (13 December 2026). Full write-up:
+[inspection-fix-2026-12-13/REPORT.md](inspection-fix-2026-12-13/REPORT.md).
+
+**Setup:** 1,000 Alibaba batch tasks (sample seed 2026), 10 heterogeneous VMs
+with four-resource capacity enforced, population 20, exactly 10,000 objective
+evaluations per run, GA seeds 1 to 30, paired by seed. Lower fitness is better.
+
+**Main result** (generated log-normal storage and bandwidth, folder
+`alibaba-1000tasks-30seeds-budget10000-heterogeneous-capacity-lognormal-storage-bw/`):
+
+| Metric (mean of 30 seeds) | SHADE | Fixed GA | Fitness-adaptive GA |
+|---|---|---|---|
+| Fitness | **0.5306** | 0.5542 | 0.5561 |
+| Makespan (normalised) | 1.272 | **1.262** | 1.273 |
+| RAM load CV | **0.009** | 0.040 | 0.030 |
+| Storage load CV | **0.062** | 0.141 | 0.141 |
+| Bandwidth load CV | **0.020** | 0.091 | 0.086 |
+| Fairness penalty | 0.075 | **0.065** | 0.070 |
+
+* SHADE beats the fixed GA on all 30 seeds (about 4% lower fitness, Holm-corrected
+  p < 1e-8) and the fitness-adaptive GA on 29 of 30 (p < 1e-7).
+* The gain comes from much better RAM, storage and bandwidth balance. SHADE's
+  makespan and task-count fairness are slightly worse than the fixed GA's.
+* With the earlier uniform VM fleet and no capacity limits, the fixed GA wins
+  (0.4404 vs SHADE 0.4598), so the SHADE advantage depends on the
+  capacity-constrained setting.
+
+Each folder holds `experiment_config.json`, `results.csv` (one row per run),
+`aggregate.csv` (mean, std, median) and `paired_tests.csv` (paired t-test and
+Wilcoxon, Holm-corrected). Re-run with
+`samoga_fixed_repaired/scripts/run_inspection_fix_study.py` (see the main README).

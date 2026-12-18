@@ -83,7 +83,7 @@ java -cp target/samoga-framework-1.0.0.jar com.samoga.SamogaRunner \
   --mode alibaba --file ../../datasets/alibaba-2018/batch_task.csv \
   --tasks 1000 --vms 10 --pop 20 --gen 650 --budget 10000 \
   --disable-convergence true --algorithm shade --seed 1 --sample-seed 2026 \
-  --task-cache /tmp/alibaba-1000.csv --output output/
+  --task-cache output/alibaba-1000-cache.csv --output output/
 
 # 30-seed comparison of all three modes with paired tests
 python3 scripts/run_inspection_fix_study.py --tasks 1000 --seeds 30 \

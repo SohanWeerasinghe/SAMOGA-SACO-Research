@@ -30,7 +30,7 @@ from statistics import mean, median, stdev
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parent
 JAR = PROJECT / "target/samoga-framework-1.0.0.jar"
-DATASET = ROOT.parent / "datasets/alibaba-2018/batch_task.csv"
+DATASET = ROOT / "datasets/alibaba-2018/batch_task.csv"  # default; override with --dataset
 
 ALGORITHMS = ("shade", "fixed", "adaptive")
 METRICS = ("fitness", "makespan", "ram_cv", "storage_cv",
@@ -42,7 +42,7 @@ def run_one(algorithm, seed, args, output_root, cache):
     folder.mkdir(parents=True, exist_ok=False)
     command = [
         "java", "-cp", str(JAR), "com.samoga.SamogaRunner",
-        "--mode", "alibaba", "--file", str(DATASET),
+        "--mode", "alibaba", "--file", str(args.dataset),
         "--tasks", str(args.tasks), "--vms", str(args.vms),
         "--gen", str(args.generations), "--pop", str(args.population),
         "--budget", str(args.budget), "--algorithm", algorithm,
@@ -246,13 +246,15 @@ def main():
     p.add_argument("--resource-model", choices=("lognormal", "proxy"), default="lognormal")
     p.add_argument("--resource-seed", type=int, default=2026)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--dataset", type=Path, default=DATASET,
+                   help="path to Alibaba 2018 batch_task.csv")
     p.add_argument("--output", required=True)
     args = p.parse_args()
     if args.capacity is None:
         args.capacity = "true" if args.vm_profile == "heterogeneous" else "false"
 
     if not JAR.is_file(): sys.exit(f"Missing JAR: {JAR}")
-    if not DATASET.is_file(): sys.exit(f"Missing dataset: {DATASET}")
+    if not args.dataset.is_file(): sys.exit(f"Missing dataset: {args.dataset}")
     output_root = Path(args.output).resolve()
     if output_root.exists():
         sys.exit(f"Output directory already exists: {output_root}")
@@ -263,7 +265,7 @@ def main():
     dirty = subprocess.run(["git", "status", "--porcelain", "src"], cwd=PROJECT,
                            text=True, stdout=subprocess.PIPE).stdout.strip() != ""
     config = vars(args).copy()
-    config.update(dataset=str(DATASET), jar=str(JAR), algorithms=list(ALGORITHMS),
+    config.update(dataset=str(args.dataset), jar=str(JAR), algorithms=list(ALGORITHMS),
                   ga_seeds=list(range(args.start_seed, args.start_seed + args.seeds)),
                   convergence_stopping="disabled", git_commit=git,
                   uncommitted_source_changes=dirty)

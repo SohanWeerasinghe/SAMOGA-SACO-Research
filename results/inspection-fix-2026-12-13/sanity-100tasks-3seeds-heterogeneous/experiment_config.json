@@ -1,0 +1,29 @@
+{
+  "seeds": 3,
+  "start_seed": 1,
+  "tasks": 100,
+  "vms": 10,
+  "generations": 200,
+  "population": 20,
+  "budget": 2000,
+  "sample_seed": 2026,
+  "vm_profile": "heterogeneous",
+  "capacity": "true",
+  "workers": 4,
+  "output": "../experiments/inspection-fix-2026-12-13/sanity-100tasks-3seeds-heterogeneous",
+  "dataset": "datasets/alibaba-2018/batch_task.csv",
+  "jar": "./samoga_fixed_repaired/target/samoga-framework-1.0.0.jar",
+  "algorithms": [
+    "shade",
+    "fixed",
+    "adaptive"
+  ],
+  "ga_seeds": [
+    1,
+    2,
+    3
+  ],
+  "convergence_stopping": "disabled",
+  "git_commit": "5e8d078af326db6928d7a68524dc2f2d1f693f6d",
+  "uncommitted_source_changes": false
+}

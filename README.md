@@ -1,55 +1,174 @@
-# SACO complete capacity-aware build
+# SAMOGA and SACO: self-adaptive GA scheduling for cloud tasks
 
-Includes updated standalone SAMOGA source + framework JAR, SACO backend + runnable backend JAR, React console, capacity validator, assignment import bridge, standalone capacity optimization page, fixtures and checks. No separate patch installation is needed.
+Software artefact for the BSc dissertation (module NB6012CEM) by Sohan Weerasinghe.
 
-## Start on macOS
-Stop the earlier frontend and backend with Ctrl+C in their terminals first.
+The project asks whether success-history parameter adaptation (SHADE style) of a
+genetic algorithm's crossover rate (CR) and mutation rate (MR) schedules cloud
+tasks onto virtual machines better than a fixed-rate GA or a fitness-adaptive GA,
+when every VM has limits on CPU cores, RAM, storage and bandwidth.
+
+It has two parts:
+
+* **SAMOGA** (`samoga_fixed_repaired/`): the research engine. A Java 17 / Maven
+  library and command-line runner (`com.samoga.SamogaRunner`) with the three GA
+  modes (`shade`, `fixed`, `adaptive`), the Alibaba 2018 trace parser, the
+  heterogeneous four-resource VM fleet, capacity repair, and the experiment
+  scripts used for the dissertation results.
+* **SACO** (`saco_full_build_repaired/`): a control plane that uses SAMOGA as a
+  library. A Spring Boot backend (REST API, capacity validator, execution
+  simulation) and a React/Vite console for submitting workloads and inspecting
+  schedules.
+
+## Repository layout
+
+| Folder | Contents |
+|---|---|
+| `samoga_fixed_repaired/` | SAMOGA source, unit tests, `scripts/` (study runners, plots). Details in its own [README](samoga_fixed_repaired/README.md). |
+| `saco_full_build_repaired/backend/` | SACO Spring Boot backend. `libs/samoga-framework-1.0.0.jar` is the SAMOGA build it uses. |
+| `saco_full_build_repaired/frontend/` | SACO React console (Vite). |
+| `saco-e2e/` | Playwright end-to-end tests for the SACO console. |
+| `checks/` | Cross-component verification scripts (`run_checks.py`). |
+| `fixtures/` | Example requests and verified results for SACO. |
+| `research-writing/` | Draft notes for the results chapter. |
+| `research-tools/`, `research-workloads/` | Synthetic workload generator, the generated cross-workload task/VM sets, and significance analysis. |
+| `experiments/` | Summary CSVs of the synthetic cross-workload experiments. |
+| `results/` | Summary of the final Alibaba experiments (see [results/README.md](results/README.md)). |
+| `start.sh` | Starts the SACO backend and console together. |
+
+## Requirements
+
+* Java 17 or newer (tested with OpenJDK 21) and Maven 3.9+
+* Node.js 18+ and npm (tested with Node 24), only for the SACO console
+* Python 3.10+ with `numpy`, `scipy`, `pandas` and `matplotlib`, only for the
+  study scripts and plots
+* The Alibaba 2018 `batch_task.csv` file, only for the Alibaba experiments
+  (see below). Synthetic runs and all tests except one work without it.
+
+## Build and test
 
 ```bash
-unzip -o "$HOME/Downloads/SACO_Complete.zip" -d "$HOME/Downloads/SACO_Complete"
-cd "$HOME/Downloads/SACO_Complete"
+# SAMOGA (skip the one test that needs the full Alibaba trace)
+cd samoga_fixed_repaired
+mvn clean package -Dtest='!AlibabaTraceSmokeTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+# SACO backend
+cd ../saco_full_build_repaired/backend
+mvn clean package
+
+# SACO console
+cd ../frontend
+npm ci
+npm run build
+```
+
+## Run
+
+**A SAMOGA run on a synthetic workload** (no dataset needed):
+
+```bash
+cd samoga_fixed_repaired
+java -cp target/samoga-framework-1.0.0.jar com.samoga.SamogaRunner \
+  --mode synthetic --tasks 50 --vms 5 --gen 50 --algorithm shade --seed 1 \
+  --output output/synthetic/
+```
+
+It prints the schedule metrics and writes convergence, schedule, RSI and summary
+files to `output/synthetic/`.
+
+**A SAMOGA run on the Alibaba trace** (heterogeneous VMs, capacity enforced):
+
+```bash
+java -cp target/samoga-framework-1.0.0.jar com.samoga.SamogaRunner \
+  --mode alibaba --file /path/to/batch_task.csv \
+  --tasks 1000 --vms 10 --pop 20 --gen 650 --budget 10000 \
+  --disable-convergence true --algorithm shade --seed 1 --sample-seed 2026 \
+  --task-cache output/alibaba-1000-cache.csv --output output/alibaba/
+```
+
+The first run scans the whole trace (a few minutes). `--task-cache` stores the
+1,000 sampled rows so later runs start immediately.
+
+**The SACO console:**
+
+```bash
 bash start.sh
 ```
 
-Requires Java 17 or newer, Node/npm, and network access for npm install. Open http://localhost:3001 after startup. Ctrl+C stops this launcher and backend. The previous project is not overwritten. Java native-access/Unsafe warnings may appear with newer Java versions.
+Then open http://localhost:3001. The backend serves its API and extra pages on
+http://localhost:8080 (`/capacity.html`, `/assignment-import.html`,
+`/capacity-optimize.html`). The guide in
+[saco_full_build_repaired/SACO_CONSOLE_GUIDE.md](saco_full_build_repaired/SACO_CONSOLE_GUIDE.md)
+walks through a first check.
 
-## First check
-Click Run SAMOGA in the React console. The supplied workload is synthetic. t1 needs 8192 MB but vm1 only has 4096 MB, so t1 must use vm0. Inspect assignments, eligibility, execution completion/wait metrics and per-task start/finish times. Export request + result JSON from the same console.
+## Reproducing the main experiments
 
-Second check: change t0.cpuCores from .3 to 3. Both VMs have 2 cores, so submission must fail with an INFEASIBLE error naming t0. Restore .3.
+The dissertation's final results come from
+`samoga_fixed_repaired/scripts/run_inspection_fix_study.py`. It runs all three
+GA modes on the same seeds, checks that every run used exactly the evaluation
+budget with zero capacity violations, and writes `results.csv`, `aggregate.csv`
+and `paired_tests.csv` (paired t-test and Wilcoxon signed-rank, Holm-corrected).
+It refuses to overwrite an existing folder.
 
-Other interfaces remain at http://localhost:8080/capacity.html and /assignment-import.html and /capacity-optimize.html.
-
-## All checks
-In another terminal:
 ```bash
-cd "$HOME/Downloads/SACO_Complete"
-python3 -m venv .checks-venv
-source .checks-venv/bin/activate
-python -m pip install -r requirements-checks.txt
-python checks/run_checks.py
+cd samoga_fixed_repaired
+mvn clean package -DskipTests
+python3 scripts/run_inspection_fix_study.py --dataset /path/to/batch_task.csv \
+  --tasks 1000 --seeds 30 --budget 10000 --generations 650 \
+  --vm-profile heterogeneous --output ../results/my-rerun
 ```
 
-The checks compile source, exercise canonical evaluator/RSI, parser, Min-Min, legacy service, capacity-aware service, reservation invariants, Python metrics, seeded benchmark repeatability and HTTP integration. A JDK is required for compilation; it is also required to rebuild with Maven.
+Run `python3 scripts/run_inspection_fix_study.py --help` for all options
+(including the fairness-aging ablation and `--resource-model`). The full study
+is 90 runs of 10,000 evaluations each and takes a few hours on a laptop.
 
-## Research experiments (SAMOGA)
-The thesis experiments run the SAMOGA jar directly, not through SACO. See `samoga_fixed_repaired/README.md` for the GA modes, the Alibaba 2018 workload model, the heterogeneous four-resource VM fleet with capacity constraints, and `scripts/run_inspection_fix_study.py`. Storage and bandwidth task demands are derived from RAM and CPU in the Alibaba parser, so they are proxies rather than trace measurements.
+The synthetic cross-workload experiments use
+`research-tools/generate_cross_workloads.py` and
+`research-tools/analyze_cross_workloads.py` with the task sets in
+`research-workloads/`.
 
-Note: `backend/libs/samoga-framework-1.0.0.jar` is a copy of an earlier SAMOGA build. Rebuild and copy it (below) if SACO should use the current engine.
+## Dataset: Alibaba cluster trace 2018
 
-## Rebuild after later source changes
-Build SAMOGA, copy its JAR to SACO, then build SACO:
-```bash
-cd "$HOME/Downloads/SACO_Complete/samoga_fixed_repaired"
-mvn clean package -DskipTests
-cp target/samoga-framework-1.0.0.jar ../saco_full_build_repaired/backend/libs/
-cd ../saco_full_build_repaired/backend
-mvn clean package -DskipTests
-```
+The raw trace is not included because of its size and because it is distributed
+by Alibaba, not by this project. To get it:
 
-## Implemented and limits
-capacityAware defaults false in the API for backward compatibility; the new console example explicitly enables it. Every task and VM needs explicit cpuCores; no inference from cpuRequest. Eligibility checks that each task fits the VM on all four resources (CPU cores, RAM, storage, bandwidth), and concurrent reservations are checked over time. Impossible requests are declined before async submission. Initialization and mutation repair and the existing reassignment path respect eligibility. Final assignments undergo automatic reservation simulation. The optimizer metrics remain serial-objective metrics; execution metrics are returned separately.
+1. Go to the official page,
+   [alibaba/clusterdata cluster-trace-v2018](https://github.com/alibaba/clusterdata/blob/master/cluster-trace-v2018/trace_2018.md),
+   and follow its download instructions (Alibaba asks for a short survey first).
+2. Download `batch_task.tar.gz` (about 125 MB). Its SHA-256 should be
+   `7c4b32361bd1ec2083647a8f52a6854a03bc125ca5c202652316c499fbf978c6`.
+3. Extract it: `tar -xzf batch_task.tar.gz` gives `batch_task.csv`.
+4. Pass its path with `--file` (runner) or `--dataset` (study script), or put it at
+   `datasets/alibaba-2018/batch_task.csv` in this repository, which the study
+   script uses by default and git ignores.
 
-The validator retains fixed MI/MIPS durations even when tasks overlap. CPU/RAM utilization describes simulated reservations, not measured hardware utilization. Arrival times affect execution simulation, not optimizer fitness. No starvation guarantee, CPU-sharing model, dynamic capacity, live cluster deployment or software novelty is established. Reported capacityViolations is not an independent audit counter; tests separately inspect overlapping resource reservations.
+Only single-instance, terminated batch tasks are used, sampled reproducibly with
+`--sample-seed` (2026 in all reported runs).
 
-The prior working source and exported fixtures are included. Editing the RAM-test fixture changed workload settings without rerunning its recorded optimization; use it only as a validation test. Current tests/results are not a full research experiment.
+## Modelling assumptions
+
+These are design choices, not measurements, and are stated in the dissertation:
+
+* **Storage and bandwidth demands are generated.** The trace has CPU, memory and
+  duration but no storage or bandwidth. Each task gets storage from
+  LogNormal(median 2,048 MB, sigma 1.0) clamped to [100 MB, 100 GiB] and bandwidth
+  from LogNormal(median 100 Mbps, sigma 1.0) clamped to [1, 1,000 Mbps], seeded by
+  the task's trace row and `--resource-seed` (default 2026), independent of the
+  GA seed. `--resource-model proxy` gives the earlier derived values instead.
+* **VM fleet.** 10 VMs of three types: 4 standard (1 core, 2 GiB RAM, 25 GiB
+  storage, 500 Mbps, 1000 MIPS), 4 high-cpu (2 cores, 4 GiB, 50 GiB, 1 Gbps,
+  2000 MIPS) and 2 compute-optimized (4 cores, 8 GiB, 100 GiB, 2 Gbps, 4000 MIPS).
+  `--vm-profile legacy` restores the earlier uniform fleet.
+* **Capacity.** A task may only run on a VM that has at least its demand in all
+  four resources. Tasks on a VM run one after another.
+* **Objective** (lower is better): 0.40 normalised makespan + 0.20 RAM load CV +
+  0.15 storage load CV + 0.15 bandwidth load CV + 0.10 (1 - Jain fairness).
+* Independent tasks only: DAG dependencies and arrival times in the trace are not
+  part of the GA objective.
+* SACO's `libs/samoga-framework-1.0.0.jar` is an earlier SAMOGA build. The
+  research results use the current `samoga_fixed_repaired/` source directly. To
+  make SACO use it, rebuild SAMOGA and copy its jar into
+  `saco_full_build_repaired/backend/libs/` before building the backend.
+
+## Dataset terms
+
+The Alibaba trace keeps its own terms from its publisher.

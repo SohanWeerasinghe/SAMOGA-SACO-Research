@@ -2,15 +2,18 @@
 **/target/
 *.class
 
-# Node.js / Vite
+# Node.js / Vite / Playwright
 **/node_modules/
 **/dist/
+**/test-results/
+**/playwright-report/
 
 # Python
 **/__pycache__/
 *.pyc
 **/.venv/
 **/venv/
+.checks-venv/
 
 # Local secrets
 .env
@@ -19,13 +22,18 @@
 *.pem
 *.key
 
-# System files
+# Editors and OS
 .DS_Store
+.vscode/
+.idea/
+*.bak
 
-# Generated research outputs
-**/datasets/
-**/experiments/
-*.log
-
-# Raw cluster trace datasets
+# Raw datasets (download separately, see README)
+datasets/
+batch_task.csv
+batch_task.tar.gz
 **/part-*-of-*.csv.gz
+
+# Run outputs
+**/output/
+*.log
