@@ -113,7 +113,7 @@ depends less on its settings, not that it beats a well-tuned fixed GA. Details i
 
 ## Reproducing the main experiments
 
-The dissertation's final results come from
+The default-settings results come from
 `samoga_fixed_repaired/scripts/run_comparison.py`. It runs all three
 GA modes on the same seeds, checks that every run used exactly the evaluation
 budget with zero capacity violations, and writes `results.csv`, `aggregate.csv`
@@ -126,6 +126,14 @@ mvn clean package -DskipTests
 python3 scripts/run_comparison.py --dataset /path/to/batch_task.csv \
   --tasks 1000 --seeds 30 --budget 10000 --generations 650 \
   --vm-profile heterogeneous --output ../results/my-rerun
+```
+
+To repeat the equal-tuning comparison (tuned SHADE, fixed GA and
+fitness-adaptive GA, with Round-Robin and Min-Min):
+
+```bash
+python3 scripts/run_tuned_comparison.py --dataset /path/to/batch_task.csv \
+  --output ../results/my-tuned-rerun
 ```
 
 Run `python3 scripts/run_comparison.py --help` for all options

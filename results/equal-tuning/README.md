@@ -44,7 +44,25 @@ ones until last, which makes its makespan long on this workload.
   `other` settings, which were not used for choosing.
 * `paired_tests.csv`: paired t-test and Wilcoxon results.
 
-The tuned fixed GA can be re-run with `--algorithm fixed --mr 0.01`. The SHADE
-memory size, MR spread and fitness-adaptive factor are not command-line options in
-this repository, so those runs need a modified build. The Round-Robin and Min-Min
-baselines with the capacity rule also came from that build.
+* `tuning_summary.csv`: mean fitness of every setting on the tuning sample.
+* `baselines.csv`: Round-Robin and Min-Min on the test sample.
+
+## Repeating it
+
+```bash
+cd samoga_fixed_repaired
+mvn clean package -DskipTests
+python3 scripts/run_tuned_comparison.py --dataset /path/to/batch_task.csv \
+  --all-settings --output ../results/my-tuned-rerun
+```
+
+This does the tuning, the test runs, the statistics and the baselines. It is 720
+short runs, which take a few minutes after the trace has been scanned. Without
+`--all-settings` only the chosen and default settings are tested.
+
+A repeat on 23 December 2026, on a different computer and starting from the same
+sampled tasks, chose the same settings. All 360 SHADE and fixed GA test runs and
+both baselines gave identical fitness. For the fitness-adaptive GA, 172 of 180
+runs were identical. The other 8 differed by less than 0.005 because of the
+computer: the original program gives the same 8 values there. This moves the tuned
+mean from 0.5274 to 0.5273 and changes none of the conclusions.

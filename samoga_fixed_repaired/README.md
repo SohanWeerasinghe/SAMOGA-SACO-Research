@@ -88,13 +88,27 @@ java -cp target/samoga-framework-1.0.0.jar com.samoga.SamogaRunner \
 # 30-seed comparison of all three modes with paired tests
 python3 scripts/run_comparison.py --tasks 1000 --seeds 30 \
   --budget 10000 --generations 650 --vm-profile heterogeneous \
-  --output ../experiments/<new-folder>
+  --output ../results/<new-folder>
+
+# Equal-tuning comparison: tune every mode, then test (see results/equal-tuning)
+python3 scripts/run_tuned_comparison.py --output ../results/<new-folder>
 ```
 
-The study script refuses to overwrite an existing folder, checks that every run
-used exactly the budget and has zero capacity violations, and writes
-`results.csv`, `aggregate.csv` and `paired_tests.csv` (paired t-test and
-Wilcoxon signed-rank, Holm-corrected per metric).
+Tuning options, whose defaults are the settings described above:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--mr` | 0.05 | Mutation rate of the fixed GA |
+| `--shade-memory` | 10 | SHADE memory size H |
+| `--shade-mr-spread` | 0.1 | Spread of SHADE's Cauchy draw for MR |
+| `--adaptive-mr-factor` | 1.0 | Multiplies the fitness-adaptive MR range [0.01, 0.10] |
+| `--baseline rr` or `minmin` | off | Score one Round-Robin or Min-Min schedule instead of running the GA |
+
+The study scripts refuse to overwrite an existing folder, check that every run
+used exactly the budget and has zero capacity violations, and write
+`results.csv` and `paired_tests.csv` (paired t-test and Wilcoxon signed-rank,
+Holm-corrected per metric). `run_comparison.py` also writes `aggregate.csv`;
+`run_tuned_comparison.py` also writes `tuning_summary.csv` and `baselines.csv`.
 
 Tests: `mvn test` (`AlibabaTraceSmokeTest` reads the full trace and is slow;
 skip it with `-Dtest='!AlibabaTraceSmokeTest'`).
@@ -108,8 +122,8 @@ skip it with `-Dtest='!AlibabaTraceSmokeTest'`).
   modelled by the GA objective.
 * The fairness-aging step evaluates a candidate (one unit of budget each time
   it fires) and keeps it only if it is no worse than the current best.
-* The comparison set is fixed-rate GA and fitness-adaptive GA. Min-Min
-  (`benchmark/AlibabaBaselineRunner`) exists but is not part of the main study.
+* The GA is compared with a fixed-rate GA and a fitness-adaptive GA. Round-Robin
+  and Min-Min (`benchmark/CapacityBaselines`) are the only non-GA baselines.
 
 SHADE basis: R. Tanabe and A. Fukunaga, "Success-history based parameter
 adaptation for Differential Evolution," IEEE CEC 2013. SHAGA: V. Stanovov,
