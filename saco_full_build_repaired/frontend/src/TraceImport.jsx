@@ -35,7 +35,7 @@ function Result({imported, onCompare, disabled}) {
     const saved = addDataset({
       name, description: describe(imported), source: trace.page, tasks: result.tasks, vms
     });
-    setNotice(saved ? `Saved in the Workload manager as "${name}".`
+    setNotice(saved ? `Saved on the Workload page as "${name}".`
       : 'The browser has no space left for this dataset. Delete a saved dataset first.');
   }
 
@@ -205,8 +205,7 @@ export default function TraceImport({request, onApply, onCompare, disabled}) {
     <input type="number" value={value} disabled={locked} onChange={e => set(e.target.value)} {...props}/></label>;
 
   return <>
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / REAL TRACES</div>
+    <div className="page-intro">
       <h1>Trace import</h1>
       <p>Turn a public trace from a real data centre into a workload with CPU, RAM, storage and
         bandwidth. The file is read in this browser and is not uploaded anywhere.</p>

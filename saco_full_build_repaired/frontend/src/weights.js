@@ -15,7 +15,7 @@ export function sharesOf(sliders) {
   return Object.fromEntries(GOALS.map(([goal]) => [goal, sum ? sliders[goal] / sum : 1 / GOALS.length]));
 }
 
-/** The slider positions that give the weights of the Experiment builder. */
+/** The slider positions that give the weights of Run an experiment. */
 export function slidersOf(weights) {
   const makespan = Math.round(weights.cpu * 100);
   return {makespan, cost: 0, balance: 100 - makespan};

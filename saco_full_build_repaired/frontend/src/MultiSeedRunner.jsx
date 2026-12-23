@@ -1,4 +1,5 @@
 import {withBatchLock} from './batchLock.js';
+import {algorithmName} from './algorithms.js';
 import SaveExperiment from './SaveExperiment.jsx';
 import {useEffect, useMemo, useState} from 'react';
 import {getBatches} from './researchStorage.js';
@@ -9,8 +10,10 @@ import {
   summarizeAlgorithms
 } from './multiSeedEngine.js';
 
-const fmt = value =>
-  Number.isFinite(value) ? value.toFixed(4) : '—';
+const STATUS = {COMPLETE: 'Finished', RUNNING: 'Running', PENDING: 'Not started', INTERRUPTED: 'Interrupted'};
+
+const fmt = (value, digits = 4) =>
+  Number.isFinite(value) ? value.toFixed(digits) : '—';
 
 function downloadCSV(records) {
   const columns = [
@@ -47,7 +50,7 @@ function downloadCSV(records) {
 }
 
 
-function ComparisonChart({stats, metric, label, unit=''}) {
+function ComparisonChart({stats, metric, label, unit='', digits=4}) {
   const values = stats.map(s => ({
     algorithm: s.algorithm,
     value: s[metric]?.mean
@@ -60,7 +63,7 @@ function ComparisonChart({stats, metric, label, unit=''}) {
       <h4>{label}</h4>
       {values.map(x => (
         <div className="multiseed-chart-row" key={x.algorithm}>
-          <span>{x.algorithm}</span>
+          <span>{algorithmName(x.algorithm)}</span>
           <div className="multiseed-chart-track">
             <div style={{
               width: Number.isFinite(x.value) && max > 0
@@ -68,12 +71,10 @@ function ComparisonChart({stats, metric, label, unit=''}) {
                 : '0%'
             }}/>
           </div>
-          <strong>{fmt(x.value)}{unit}</strong>
+          <strong>{fmt(x.value, digits)}{unit}</strong>
         </div>
       ))}
-      <small>Mean of completed runs. Bar scale is relative to
-      the largest displayed mean; lower values may be preferable
-      depending on the metric definition.</small>
+      <small>Mean of the finished runs. A shorter bar is better.</small>
     </div>
   );
 }
@@ -152,24 +153,17 @@ export default function MultiSeedRunner({request, disabled=false}) {
 
   return (
     <>
-      <div className="page-intro compact">
-        <div className="eyebrow">RESEARCH / MULTI-SEED</div>
-        <h1>Multi-seed experiments</h1>
-        <p>Compare three algorithms using matched workloads,
-        seeds and evaluation budgets.</p>
-      </div>
-
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h3>Experiment configuration</h3>
-            <p>Runs are submitted sequentially to the connected backend.</p>
+            <h3>Many seeds</h3>
+            <p>Runs every algorithm once with each seed, all with the settings from Run an experiment.</p>
           </div>
         </div>
 
         <div className="multiseed-input-grid">
           <label>
-            Starting seed
+            First seed
             <input type="number" min="0" step="1"
               value={seedStart}
               disabled={running || disabled}
@@ -186,26 +180,98 @@ export default function MultiSeedRunner({request, disabled=false}) {
         </div>
 
         <p className="muted">
-          {Number(seedCount)*3} total runs ·
-          {request.tasks.length} tasks ·
-          {request.vms.length} VMs ·
-          {request.maxEvaluations} evaluations per run
+          {Number(seedCount) * 3} runs · {request.tasks.length} tasks · {request.vms.length} VMs
+          {' · '}{request.maxEvaluations} evaluations per run
         </p>
 
         <button className="btn btn-primary"
           disabled={running || disabled}
           onClick={start}>
-          {running ? 'Experiment running…' : 'Start multi-seed experiment'}
+          {running ? 'Running…' : 'Start the runs'}
         </button>
       </section>
 
       {error && <div className="toast-error">{error}</div>}
 
+      {active && (
+        <section className="panel">
+          {active.status !== 'COMPLETE' && <div className="fair-progress" role="status">
+            <progress value={completedCount} max={active.tasks.length}/>
+            <span>{STATUS[active.status] || active.status}: {completedCount} of {active.tasks.length} runs finished</span>
+          </div>}
+
+          <div className="panel-heading">
+            <div>
+              <h3>Result</h3>
+              <p>{active.request.tasks.length} tasks, {active.request.vms.length} VMs, {active.tasks.length} runs.
+                Lower fitness is better. SD shows how much the runs of one algorithm differ.</p>
+            </div>
+            <div className="result-buttons">
+              {active.status === 'COMPLETE' && <SaveExperiment result={records}
+                experiment={{type:'multiseed', request:{
+                  workload:active.request,
+                  seeds:[...new Set(active.tasks.map(t=>t.seed))]
+                }}}/>}
+              <button className="btn btn-secondary btn-small"
+                disabled={!records.length}
+                onClick={()=>downloadCSV(records)}>
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Algorithm</th>
+                  <th>Runs</th>
+                  <th>Mean fitness</th>
+                  <th>SD fitness</th>
+                  <th>Median fitness</th>
+                  <th>Min fitness</th>
+                  <th>Max fitness</th>
+                  <th>Mean makespan</th>
+                  <th>SD makespan</th>
+                  <th>Median makespan</th>
+                  <th>Min makespan</th>
+                  <th>Max makespan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.map(s => (
+                  <tr key={s.algorithm}>
+                    <td>{algorithmName(s.algorithm)}</td>
+                    <td>{s.fitness?.n ?? 0}</td>
+                    <td>{fmt(s.fitness?.mean)}</td>
+                    <td>{fmt(s.fitness?.standardDeviation)}</td>
+                    <td>{fmt(s.fitness?.median)}</td>
+                    <td>{fmt(s.fitness?.minimum)}</td>
+                    <td>{fmt(s.fitness?.maximum)}</td>
+                    <td>{fmt(s.makespan?.mean, 2)}</td>
+                    <td>{fmt(s.makespan?.standardDeviation, 2)}</td>
+                    <td>{fmt(s.makespan?.median, 2)}</td>
+                    <td>{fmt(s.makespan?.minimum, 2)}</td>
+                    <td>{fmt(s.makespan?.maximum, 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="multiseed-chart-grid">
+            <ComparisonChart stats={stats}
+              metric="fitness" label="Mean fitness"/>
+            <ComparisonChart stats={stats}
+              metric="makespan" label="Mean makespan" unit=" s" digits={2}/>
+          </div>
+        </section>
+      )}
+
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <h3>Saved batches</h3>
-            <p>Open completed experiments or resume interrupted batches.</p>
+            <h3>Earlier runs</h3>
+            <p>Open a finished one, or continue one that was interrupted.</p>
           </div>
         </div>
 
@@ -223,7 +289,7 @@ export default function MultiSeedRunner({request, disabled=false}) {
               {batches.map(batch => (
                 <tr key={batch.id}>
                   <td>{new Date(batch.createdAt).toLocaleString()}</td>
-                  <td>{batch.status}</td>
+                  <td>{STATUS[batch.status] || batch.status}</td>
                   <td>
                     {batch.tasks.filter(t=>t.status==='COMPLETE').length}
                     /{batch.tasks.length}
@@ -246,88 +312,6 @@ export default function MultiSeedRunner({request, disabled=false}) {
           </table>
         </div>
       </section>
-
-      {active && (
-        <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h3>Batch progress</h3>
-              <p>{completedCount}/{active.tasks.length} runs completed</p>
-            </div>
-            <span className="section-meta">{active.status}</span>
-          </div>
-
-          <progress
-            value={completedCount}
-            max={active.tasks.length}
-            style={{width:'100%'}}
-          />
-
-          <div className="panel-heading">
-            <div>
-              <h3>Statistical comparison</h3>
-              <p>Sample SD (n−1); values from completed runs only.</p>
-            </div>
-            <div className="result-buttons">
-              {active.status === 'COMPLETE' && <SaveExperiment result={records}
-                experiment={{type:'multiseed', request:{
-                  workload:active.request,
-                  seeds:[...new Set(active.tasks.map(t=>t.seed))]
-                }}}/>}
-              <button className="btn btn-secondary btn-small"
-                disabled={!records.length}
-                onClick={()=>downloadCSV(records)}>
-                Export CSV
-              </button>
-            </div>
-          </div>
-
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Algorithm</th>
-                  <th>n</th>
-                  <th>Mean fitness</th>
-                  <th>SD fitness</th>
-                  <th>Median fitness</th>
-                  <th>Min fitness</th>
-                  <th>Max fitness</th>
-                  <th>Mean makespan</th>
-                  <th>SD makespan</th>
-                  <th>Median makespan</th>
-                  <th>Min makespan</th>
-                  <th>Max makespan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.map(s => (
-                  <tr key={s.algorithm}>
-                    <td>{s.algorithm}</td>
-                    <td>{s.fitness?.n ?? 0}</td>
-                    <td>{fmt(s.fitness?.mean)}</td>
-                    <td>{fmt(s.fitness?.standardDeviation)}</td>
-                    <td>{fmt(s.fitness?.median)}</td>
-                    <td>{fmt(s.fitness?.minimum)}</td>
-                    <td>{fmt(s.fitness?.maximum)}</td>
-                    <td>{fmt(s.makespan?.mean)}</td>
-                    <td>{fmt(s.makespan?.standardDeviation)}</td>
-                    <td>{fmt(s.makespan?.median)}</td>
-                    <td>{fmt(s.makespan?.minimum)}</td>
-                    <td>{fmt(s.makespan?.maximum)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="multiseed-chart-grid">
-            <ComparisonChart stats={stats}
-              metric="fitness" label="Mean composite fitness"/>
-            <ComparisonChart stats={stats}
-              metric="makespan" label="Mean makespan" unit=" s"/>
-          </div>
-        </section>
-      )}
     </>
   );
 }

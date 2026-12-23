@@ -1,10 +1,10 @@
 import {useEffect, useState} from 'react';
+import {ALGORITHMS} from './algorithms.js';
 import {api} from './backgroundJob.js';
 import {VmKey} from './teaching/drawings.jsx';
 import {EXAMPLE, EXAMPLE_SEED, MAX_TASKS, MAX_VMS, POPULATION} from './teaching/example.js';
 import {mostInstructive, stepsOf} from './teaching/steps.jsx';
 
-const ALGORITHMS = [['SHADE', 'SHADE'], ['FIXED', 'Fixed GA'], ['FITNESS_ADAPTIVE', 'Fitness-adaptive GA']];
 const SPEEDS = [['14', 'Slow'], ['9', 'Normal'], ['5', 'Fast']];   // seconds per step
 
 export default function TeachingMode({request}) {
@@ -82,8 +82,7 @@ export default function TeachingMode({request}) {
   }
 
   return <div className="result-stack">
-    <div className="page-intro compact">
-      <div className="eyebrow">LEARNING / ONE GENERATION</div>
+    <div className="page-intro">
       <h1>Teaching mode</h1>
       <p>Follow one generation of the genetic algorithm step by step. Everything you see comes from a real SAMOGA run.</p>
     </div>
@@ -92,13 +91,13 @@ export default function TeachingMode({request}) {
       <div className="lesson-settings">
         <label className="field"><span>Algorithm</span>
           <select value={algorithm} onChange={e => restart(() => setAlgorithm(e.target.value))}>
-            {ALGORITHMS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            {ALGORITHMS.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></label>
         <label className="field"><span>Workload</span>
           <select value={source === 'own' && fits ? 'own' : 'example'}
             onChange={e => restart(() => { setSource(e.target.value); setGeneration(1); })}>
             <option value="example">Small example, 12 tasks and 4 VMs</option>
-            <option value="own" disabled={!fits}>Experiment builder, {tasks.length} tasks and {vms.length} VMs
+            <option value="own" disabled={!fits}>Your workload, {tasks.length} tasks and {vms.length} VMs
               {fits ? '' : ' (too large)'}</option>
           </select></label>
         <label className="field"><span>Generation</span>

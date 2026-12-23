@@ -220,8 +220,7 @@ export default function SensitivityView({request, disabled = false}) {
   }
 
   return <>
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / SENSITIVITY</div>
+    <div className="page-intro">
       <h1>Sensitivity view</h1>
       <p>Shows how much the result of each algorithm moves when its settings change. An
         algorithm that hardly moves is easier to use, because a poor setting costs little.</p>

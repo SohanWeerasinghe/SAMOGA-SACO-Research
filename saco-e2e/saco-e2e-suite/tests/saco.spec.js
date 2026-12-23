@@ -1,29 +1,37 @@
 const {test,expect} = require('@playwright/test');
 const nav = (page,name) => page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name,exact:true});
-async function open(page){await page.goto('/');await expect(nav(page,'Overview')).toBeVisible();}
-async function builder(page){await nav(page,'Experiment builder').click();await expect(page.getByRole('heading',{name:'Experiment builder'})).toBeVisible();}
-async function run(page){await builder(page);await page.getByRole('button',{name:'Run experiment'}).click();await expect(page.getByText('COMPLETED',{exact:false}).first()).toBeVisible({timeout:90000});}
+async function open(page){await page.goto('/');await expect(nav(page,'Start here')).toBeVisible();}
+// The two tasks and two VMs that most tests use, instead of the example workload.
+const smallTasks='id,cpuCores,ramMb,storageMb,bandwidthMbps,lengthMI,arrivalSeconds\nt0,0.3,2048,500,10,5000,0\nt1,0.8,8192,500,20,12000,0\n';
+const smallVms='id,mips,cpuCores,ramMb,storageMb,bandwidthMbps\nvm0,2000,2,32768,1000000,10000\nvm1,4000,2,4096,1000000,10000\n';
+const csv=(name,text)=>({name,mimeType:'text/csv',buffer:Buffer.from(text)});
+async function openSmall(page){
+ await open(page);await nav(page,'Workload').click();const files=page.locator('input[type=file]');
+ await files.first().setInputFiles(csv('tasks.csv',smallTasks));await expect(page.getByText('2 tasks · 10 VMs')).toBeVisible();
+ await files.nth(1).setInputFiles(csv('vms.csv',smallVms));await expect(page.getByText('2 tasks · 2 VMs')).toBeVisible();
+}
+const compare=async(page,kind)=>{await nav(page,'Compare algorithms').click();await page.getByRole('group',{name:'Kind of comparison'}).getByRole('button',{name:kind}).click();};
+async function builder(page){await nav(page,'Run an experiment').click();await expect(page.getByRole('heading',{name:'Run an experiment'})).toBeVisible();}
+async function run(page){await builder(page);await page.getByRole('button',{name:'Run',exact:true}).click();await expect(page.getByRole('heading',{name:'What each VM does over time'})).toBeVisible({timeout:90000});}
 
-test('01 overview and backend connectivity',async({page,request})=>{
- await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
+test('01 start page and backend connectivity',async({page,request})=>{
+ await open(page);await expect(page.getByRole('heading',{name:'What do you want to do?'})).toBeVisible();await expect(page.getByText('Backend connected')).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all fourteen navigation destinations',async({page})=>{
- await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Repeat an experiment','Teaching mode','Weight sliders','Overview']){
-  await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
-   if(label!=='Overview')throw new Error('Missing heading: '+label);
-   await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
-  });
+test('02 all twelve navigation destinations',async({page})=>{
+ await open(page);await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('button')).toHaveCount(12);
+ for(const label of ['Teaching mode','Workload','Trace import','Your algorithm','Run an experiment','Compare algorithms','Sensitivity view','Weight sliders','Latest result','Saved runs','Repeat an experiment']){
+  await nav(page,label).click();await expect(page.getByRole('heading',{level:1,name:label,exact:true})).toBeVisible();
  }
+ await nav(page,'Start here').click();await expect(page.getByRole('heading',{name:'What do you want to do?'})).toBeVisible();
 });
 test('03 algorithm selection and editable inputs',async({page})=>{
  await open(page);await builder(page);
- for(const a of ['FIXED','FITNESS_ADAPTIVE','SHADE']){await page.getByRole('button',{name:new RegExp('^'+a)}).click();await expect(page.locator('.run-detail').filter({hasText:'Algorithm'})).toContainText(a);}
+ for(const a of ['Fixed GA','Fitness-adaptive GA','SHADE']){await page.getByRole('button',{name:new RegExp('^'+a)}).click();await expect(page.locator('.run-detail').filter({hasText:'Algorithm'})).toContainText(a);}
  await page.getByLabel('Random seed').fill('934');await expect(page.locator('.run-detail').filter({hasText:'Seed'})).toContainText('934');
 });
 test('04 add and remove task and VM',async({page})=>{
- await open(page);await builder(page);
+ await openSmall(page);await builder(page);
  await page.getByRole('button',{name:'Add task'}).click();await expect(page.getByLabel('task 2 ID')).toBeVisible();
  await page.getByRole('button',{name:/Remove task/}).last().click();await expect(page.getByLabel('task 2 ID')).toHaveCount(0);
  await page.getByRole('button',{name:'Add VM'}).click();await expect(page.getByLabel('VM 2 ID')).toBeVisible();
@@ -31,33 +39,37 @@ test('04 add and remove task and VM',async({page})=>{
 });
 test('05 invalid weights prevent submission',async({page})=>{
  await open(page);await builder(page);await page.locator('#weight-cpu').fill('0.8');
- await expect(page.getByText('Weights must total 1.000')).toBeVisible();await expect(page.getByRole('button',{name:'Run experiment'})).toBeDisabled();
+ await expect(page.getByText('The weights add up to 1.4. They must be 1.')).toBeVisible();await expect(page.getByRole('button',{name:'Run',exact:true})).toBeDisabled();
 });
 test('06 invalid advanced JSON reports error',async({page})=>{
- await open(page);await builder(page);await page.getByRole('button',{name:/Advanced JSON editor/}).click();
- await page.getByLabel('Experiment JSON').fill('{not-json');await page.getByRole('button',{name:'Apply JSON'}).click();
+ await open(page);await builder(page);await page.getByRole('button',{name:/Edit everything as text/}).click();
+ await page.getByLabel('Experiment JSON').fill('{not-json');await page.getByRole('button',{name:'Apply',exact:true}).click();
  await expect(page.getByRole('alert')).toBeVisible();
 });
-test('07 live optimization and results',async({page})=>{
- await open(page);await run(page);await nav(page,'Results & analysis').click();
- await expect(page.getByRole('heading',{name:'Results & analysis'})).toBeVisible();
- await expect(page.getByText('Task assignments & validation')).toBeVisible();
- await expect(page.getByText('Reserved resource utilization')).toBeVisible();
- await expect(page.getByRole('button',{name:'Export full JSON'})).toBeVisible();
-});
-test('08 seven visualization panels and SVG export',async({page})=>{
+test('07 a run and its result page',async({page})=>{
  await open(page);await run(page);
- await page.getByText('Execution visualizations · 7 interactive diagrams').click();
- await expect(page.getByRole('heading',{name:'SACO Visualization Studio'})).toBeVisible();
- for(const title of ['Execution Gantt chart','Task-to-VM assignment','Four-resource utilization','Scheduling event timeline','Algorithm comparison','Fitness convergence','SACO system architecture'])await expect(page.getByRole('heading',{name:title})).toBeVisible();
- await expect(page.locator('#saco-gantt')).toBeVisible();await expect(page.locator('#saco-assignment')).toBeVisible();await expect(page.locator('#saco-utilization')).toBeVisible();await expect(page.locator('#saco-events')).toBeVisible();
- const download=page.waitForEvent('download');await page.locator('.sv-panel').filter({has:page.getByRole('heading',{name:'Execution Gantt chart'})}).getByRole('button',{name:'Export SVG'}).click();expect((await download).suggestedFilename()).toMatch(/\.svg$/);
+ await expect(page.getByRole('heading',{name:'Latest result'})).toBeVisible();await expect(page.getByText('SHADE placed 50 tasks on 10 VMs without breaking any capacity limit.')).toBeVisible();
+ const timeline=page.getByRole('figure',{name:'What each VM does over time'});await expect(timeline.getByRole('img')).toHaveCount(10);await expect(timeline.locator('.vm-track i')).toHaveCount(50);
+ const rows=await page.getByRole('table',{name:'Every task'}).locator('tbody tr').evaluateAll(all=>all.map(r=>[...r.cells].map(c=>c.textContent)));expect(rows).toHaveLength(50);
+ // The number of bars per VM and the last finish agree with the table.
+ for(const track of await timeline.getByRole('img').all()){const vm=(await track.getAttribute('aria-label')).split(':')[0];await expect(track.locator('i')).toHaveCount(rows.filter(r=>r[1]===vm).length);}
+ const last=Math.max(...rows.map(r=>parseFloat(r[4].replace(',',''))));await expect(page.locator('.metric').filter({hasText:'Last task finishes'})).toContainText(`${last} s`);
+ await timeline.locator('.vm-track i').first().hover();const [name]=(await page.locator('.vm-tip b').allTextContents());const row=rows.find(r=>r[0]===name);await expect(page.locator('.vm-tip')).toContainText(`${row[3]} to ${row[4]}`);
+ await expect(page.getByText('How much of the VMs was used')).toBeVisible();await expect(page.getByRole('table',{name:'Balance'}).locator('tr')).toHaveCount(4);
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:/Export all data/}).click();expect((await download).suggestedFilename()).toMatch(/^saco-job-/);
 });
-test('09 visualization tab filters',async({page})=>{
- await open(page);await run(page);await page.getByText('Execution visualizations · 7 interactive diagrams').click();
- await page.getByRole('group',{name:'Visualization filter'}).getByRole('button',{name:'Architecture'}).click();
- await expect(page.getByRole('heading',{name:'SACO system architecture'})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Execution Gantt chart'})).toHaveCount(0);
+test('08 seven charts and SVG export',async({page})=>{
+ await open(page);await run(page);await page.getByText('More charts to look at or download').click();
+ for(const title of ['Gantt chart','Tasks of each VM','Use of the four resources','Events','Algorithm comparison','Fitness convergence','How SACO is built'])await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+ for(const id of ['gantt','assignment','utilization','events'])await expect(page.locator('#saco-'+id)).toBeVisible();
+ const download=page.waitForEvent('download');await page.locator('.sv-panel').filter({has:page.getByRole('heading',{name:'Gantt chart'})}).getByRole('button',{name:'Export SVG'}).click();expect((await download).suggestedFilename()).toMatch(/\.svg$/);
+ await nav(page,'Workload').click();await expect(page.getByText('More charts to look at or download')).toHaveCount(0);
+});
+test('09 chart filters',async({page})=>{
+ await open(page);await run(page);await page.getByText('More charts to look at or download').click();
+ await page.getByRole('group',{name:'Visualization filter'}).getByRole('button',{name:'How it is built'}).click();
+ await expect(page.getByRole('heading',{name:'How SACO is built'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Gantt chart'})).toHaveCount(0);
 });
 test('10 experiment history persists after reload',async({page})=>{
  await open(page);await run(page);
@@ -75,34 +87,33 @@ test('10 experiment history persists after reload',async({page})=>{
       };
     });
   }), {timeout: 15000}).toBeGreaterThan(0);
-  await page.reload();await nav(page,'Experiment history').click();
- await expect(page.getByRole('heading',{name:'Experiment history'})).toBeVisible();
+  await page.reload();await nav(page,'Saved runs').click();
+ await expect(page.getByRole('heading',{name:'Saved runs'})).toBeVisible();
  await expect(page.locator('table tbody tr').first()).toBeVisible({timeout:15000});
 });
 test('11 workload manager CSV import and validation',async({page})=>{
- await open(page);await nav(page,'Workload manager').click();
- await expect(page.getByText('Workload validation passed.')).toBeVisible();
- const csv='id,cpuCores,ramMb,storageMb,bandwidthMbps,lengthMI,arrivalSeconds\nt100,0.5,1024,100,10,1000,0\n';
- await page.locator('input[type=file]').first().setInputFiles({name:'tasks.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
- await expect(page.getByText('1 tasks · 2 VMs')).toBeVisible();
+ await open(page);await nav(page,'Workload').click();
+ await expect(page.getByText('No problems found. Every task fits on at least one VM.')).toBeVisible();
+ await page.locator('input[type=file]').first().setInputFiles(csv('tasks.csv','id,cpuCores,ramMb,storageMb,bandwidthMbps,lengthMI,arrivalSeconds\nt100,0.5,1024,100,10,1000,0\n'));
+ await expect(page.getByText('1 tasks · 10 VMs')).toBeVisible();
 });
 test('12 invalid CSV shows validation error',async({page})=>{
- await open(page);await nav(page,'Workload manager').click();
+ await open(page);await nav(page,'Workload').click();
  await page.locator('input[type=file]').first().setInputFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('id,cpuCores\nt1,1\n')});
  await expect(page.getByText(/Missing columns|validation issue|CSV/i).last()).toBeVisible();
 });
 test('13 browser-local dataset save survives reload',async({page})=>{
- await open(page);await nav(page,'Workload manager').click();
+ await open(page);await nav(page,'Workload').click();
  await page.getByLabel('Dataset name').fill('E2E dataset');
  await page.getByRole('button',{name:/Save dataset/i}).click();
- await expect(page.getByText('E2E dataset').first()).toBeVisible();await page.reload();await nav(page,'Workload manager').click();await expect(page.getByText('E2E dataset').first()).toBeVisible();
+ await expect(page.getByText('E2E dataset').first()).toBeVisible();await page.reload();await nav(page,'Workload').click();await expect(page.getByText('E2E dataset').first()).toBeVisible();
 });
 test('14 one-seed three-algorithm batch and persistence',async({page})=>{
- await open(page);await nav(page,'Multi-seed experiments').click();
- await page.getByLabel('Starting seed').fill('12345');await page.getByLabel(/Number of seeds/).fill('1');
- await page.getByRole('button',{name:'Start multi-seed experiment'}).click();
- await expect(page.getByText(/3 total runs/)).toBeVisible();
- await expect(page.getByText(/COMPLETE|Completed/i).last()).toBeVisible({timeout:120000});
+ await open(page);await compare(page,'Many seeds');
+ await page.getByLabel('First seed').fill('12345');await page.getByLabel(/Number of seeds/).fill('1');
+ await page.getByRole('button',{name:'Start the runs'}).click();
+ await expect(page.getByText(/^3 runs/)).toBeVisible();
+ await expect(page.getByText('Finished').last()).toBeVisible({timeout:120000});
  await expect.poll(async () => page.evaluate(async () => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('saco-research-studio', 1);
@@ -117,17 +128,19 @@ test('14 one-seed three-algorithm batch and persistence',async({page})=>{
       };
     });
   }), {timeout: 15000}).toBeGreaterThan(0);
-  await page.reload();await nav(page,'Multi-seed experiments').click();await expect(page.locator('table tbody tr').first()).toBeVisible({timeout:15000});
+ await expect(page.getByRole('table').first().locator('tbody tr')).toHaveCount(3);
+  await page.reload();await compare(page,'Many seeds');await expect(page.locator('table tbody tr').first()).toBeVisible({timeout:15000});
 });
 test('15 frontend API failure gives user feedback',async({page})=>{
  await page.route('**/api/v1/optimize',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'E2E simulated outage'})}));
- await open(page);await builder(page);await page.getByRole('button',{name:'Run experiment'}).click();
+ await open(page);await builder(page);await page.getByRole('button',{name:'Run',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('E2E simulated outage',{timeout:15000});
 });
 test('16 mobile viewport has usable navigation and no document overflow',async({page})=>{
  await page.setViewportSize({width:390,height:844});await open(page);
- await expect(nav(page,'Experiment builder')).toBeVisible();await nav(page,'Experiment builder').click();
- await expect(page.getByRole('heading',{name:'Experiment builder'})).toBeVisible();
+ await expect(nav(page,'Run an experiment')).toBeVisible();await nav(page,'Run an experiment').click();
+ await expect(page.getByRole('heading',{name:'Run an experiment'})).toBeVisible();
+ for(const label of ['Start here','Compare algorithms','Latest result'])await nav(page,label).click();
  const width=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}));
  expect(width.scroll).toBeLessThanOrEqual(width.viewport+2);
 });
@@ -138,12 +151,11 @@ test('17 keyboard navigation and semantic landmarks',async({page})=>{
 });
 test('18 no uncaught browser exceptions during navigation',async({page})=>{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
- await open(page);for(const label of ['Experiment builder','Workload manager','Multi-seed experiments','Experiment history','Overview'])await nav(page,label).click();
+ await open(page);for(const label of ['Run an experiment','Workload','Compare algorithms','Saved runs','Start here'])await nav(page,label).click();
  expect(errors).toEqual([]);
 });
 test('19 fair comparison tunes, tests and reports a verdict',async({page})=>{
- await open(page);await nav(page,'Fair comparison').click();
- await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await compare(page,'Fair comparison');
  await expect(page.getByText('50 tasks · 10 VMs')).toBeVisible();
  await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
  await expect(page.getByText('54 runs')).toBeVisible();
@@ -156,11 +168,10 @@ test('19 fair comparison tunes, tests and reports a verdict',async({page})=>{
  await expect(page.getByRole('table',{name:'Significance tests'}).locator('tbody tr')).toHaveCount(3);
  await page.getByText('Tuning details').click();await expect(page.getByRole('table',{name:'Tuning'}).locator('tbody tr')).toHaveCount(18);
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV'}).click();expect((await download).suggestedFilename()).toBe('saco-fair-comparison.csv');
- await page.reload();await nav(page,'Fair comparison').click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
+ await page.reload();await compare(page,'Fair comparison');await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
 });
 test('20 fair comparison can be stopped',async({page})=>{
- await open(page);await nav(page,'Fair comparison').click();
- await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await compare(page,'Fair comparison');
  await page.getByLabel(/Tuning seeds/).fill('30');await page.getByLabel(/Test seeds/).fill('60');
  await page.getByRole('button',{name:'Start fair comparison'}).click();
  await page.getByRole('button',{name:'Stop'}).click();
@@ -168,7 +179,7 @@ test('20 fair comparison can be stopped',async({page})=>{
  await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();
 });
 const writeScript=async(page,script)=>{
- await open(page);await nav(page,'Your algorithm').click();
+ await openSmall(page);await nav(page,'Your algorithm').click();
  await page.getByLabel('Algorithm script').fill(script);await page.getByRole('button',{name:'Check script'}).click();
 };
 test('21 own algorithm: every example is checked and scored',async({page})=>{
@@ -181,13 +192,12 @@ test('21 own algorithm: every example is checked and scored',async({page})=>{
  }
 });
 test('22 own algorithm is uploaded and compared with the others',async({page})=>{
- await open(page);await nav(page,'Fair comparison').click();
- await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await compare(page,'Fair comparison');
  await nav(page,'Your algorithm').click();
  const script="const name='Uploaded';const settings=[{label:'two',n:2},{label:'fifty',n:50}];function schedule(p,tools,s){let best,f=Infinity;for(let i=0;i<s.n;i++){const x=tools.allowedVms.map(v=>v[tools.randomInt(v.length)]);const y=tools.evaluate(x);if(y<f){f=y;best=x;}}return best;}";
  await page.locator('input[type=file]').setInputFiles({name:'mine.js',mimeType:'text/javascript',buffer:Buffer.from(script)});
  await page.getByRole('button',{name:'Check script'}).click();await expect(page.getByText('Uploaded works.')).toBeVisible();
- await nav(page,'Fair comparison').click();
+ await compare(page,'Fair comparison');
  await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
  await page.getByRole('checkbox',{name:/Balance load by VM size/}).check();
  await expect(page.getByRole('checkbox',{name:'Include your algorithm: Uploaded'})).toBeChecked();
@@ -231,13 +241,13 @@ test('25 own algorithm: an endless loop can be stopped',async({page})=>{
  await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();
 });
 test('26 Compare it starts the comparison and shows the result',async({page})=>{
- await open(page);await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await compare(page,'Fair comparison');
  await nav(page,'Your algorithm').click();await page.getByRole('button',{name:'Check script'}).click();
  await page.getByRole('button',{name:'Compare it'}).click();
- await expect(page.getByRole('heading',{name:'Fair comparison',level:1})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Fair comparison'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Result'})).toBeInViewport({timeout:80000});
  await expect(page.getByRole('table',{name:'Test results'}).getByRole('cell',{name:'Longest task first',exact:true})).toBeVisible();
- await nav(page,'Your algorithm').click();await nav(page,'Fair comparison').click();
+ await nav(page,'Your algorithm').click();await compare(page,'Fair comparison');
  await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
 });
 
@@ -321,8 +331,8 @@ test('30 trace import explains wrong files and settings',async({page})=>{
 test('31 imported trace is saved, loaded and compared',async({page})=>{
  await open(page);await nav(page,'Trace import').click();
  await chooseTrace(page,[['batch_task.csv',alibabaRows]],'Alibaba 2018');await importedTasks(page);
- await page.getByRole('button',{name:'Save as dataset'}).click();await expect(page.getByText('Saved in the Workload manager')).toBeVisible();
- await nav(page,'Workload manager').click();await expect(page.getByText('9 tasks · 10 VMs')).toBeVisible();
+ await page.getByRole('button',{name:'Save as dataset'}).click();await expect(page.getByText('Saved on the Workload page')).toBeVisible();
+ await nav(page,'Workload').click();await expect(page.getByText('9 tasks · 10 VMs')).toBeVisible();
  await expect(page.getByText('Generated with seed 2026: Storage, Bandwidth.')).toBeVisible();
  await nav(page,'Trace import').click();await chooseTrace(page,[['batch_task.csv',alibabaRows]],'Alibaba 2018');await importedTasks(page);
  await page.getByRole('button',{name:'Compare the algorithms on it'}).click();
@@ -330,7 +340,7 @@ test('31 imported trace is saved, loaded and compared',async({page})=>{
  await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
 });
 test('32 sensitivity view shows how far every algorithm moves',async({page})=>{
- await open(page);await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await compare(page,'Fair comparison');
  await nav(page,'Sensitivity view').click();await page.getByLabel(/Seeds per setting/).fill('5');
  await expect(page.getByText('90 runs')).toBeVisible();
  await page.getByRole('button',{name:'Show the sensitivity'}).click();
@@ -347,7 +357,7 @@ test('32 sensitivity view shows how far every algorithm moves',async({page})=>{
  await page.reload();await nav(page,'Sensitivity view').click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
 });
 test('33 sensitivity to the population size',async({page})=>{
- await open(page);await nav(page,'Sensitivity view').click();
+ await openSmall(page);await nav(page,'Sensitivity view').click();
  await page.getByLabel('What to change').selectOption('POPULATION');await page.getByLabel(/Seeds per setting/).fill('5');
  await page.getByRole('button',{name:'Show the sensitivity'}).click();
  await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
@@ -398,8 +408,8 @@ test('35 a single run is saved and repeated exactly',async({page,browser})=>{
  await builder(other);await expect(other.getByLabel('Random seed')).toHaveValue(String(file.request.seed));
 });
 test('36 a multi-seed experiment and a sensitivity study are repeated exactly',async({page,browser})=>{
- await open(page);await nav(page,'Multi-seed experiments').click();await page.getByLabel(/Number of seeds/).fill('2');
- await page.getByRole('button',{name:'Start multi-seed experiment'}).click();
+ await open(page);await compare(page,'Many seeds');await page.getByLabel(/Number of seeds/).fill('2');
+ await page.getByRole('button',{name:'Start the runs'}).click();
  await expect(page.getByRole('button',{name:'Save experiment file'})).toBeVisible({timeout:80000});
  const batch=await saveFile(page);expect(batch.results.numbers).toHaveLength(6);
  await expect((await repeatElsewhere(browser,page,batch)).getByText(exact)).toBeVisible();
@@ -409,13 +419,13 @@ test('36 a multi-seed experiment and a sensitivity study are repeated exactly',a
  await expect((await repeatElsewhere(browser,page,study)).getByText(exact)).toBeVisible();
 });
 test('37 a fair comparison with an own algorithm is repeated exactly',async({page,browser})=>{
- await open(page);await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await compare(page,'Fair comparison');
  await nav(page,'Your algorithm').click();
  await page.getByLabel('Algorithm script').fill("const name='Lucky';const settings=[{label:'few',n:5},{label:'many',n:40}];function schedule(p,tools,s){let best,f=Infinity;for(let i=0;i<s.n;i++){const x=tools.allowedVms.map(v=>v[tools.randomInt(v.length)]);const y=tools.evaluate(x);if(y<f){f=y;best=x;}}return best;}");
  await page.getByRole('button',{name:'Check script'}).click();await expect(page.getByText('Lucky works.')).toBeVisible();
- await nav(page,'Fair comparison').click();await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
+ await compare(page,'Fair comparison');await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
  await page.getByRole('button',{name:'Start fair comparison'}).click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
- await page.reload();await nav(page,'Fair comparison').click();
+ await page.reload();await compare(page,'Fair comparison');
  const file=await saveFile(page);expect(file.algorithm.name).toBe('Lucky');expect(file.results.numbers).toHaveLength(4*6+2+20);
  const other=await repeatElsewhere(browser,page,file);await expect(other.getByText(exact)).toBeVisible();
  await expect(other.getByRole('table',{name:'Saved and repeated'}).getByRole('row').filter({hasText:'Lucky'}).first()).toContainText('6 of 6');
@@ -479,26 +489,23 @@ test('40 teaching mode plays, pauses and follows another child',async({page})=>{
  await other.click();await expect(page.getByText(`We follow child ${number} of 9.`)).toBeVisible();
  await page.getByRole('button',{name:'Back'}).click();await expect(lesson(page).getByRole('heading',{name:'Keep the best'})).toBeVisible();
 });
-test('41 teaching mode uses the workload of the builder and explains a problem',async({page})=>{
- await teach(page);await page.getByRole('combobox',{name:'Workload'}).selectOption('own');
+test('41 teaching mode uses the loaded workload and explains a problem',async({page})=>{
+ await teach(page);await expect(page.getByRole('option',{name:/too large/})).toHaveAttribute('disabled','');
+ await openSmall(page);await nav(page,'Teaching mode').click();await page.getByRole('combobox',{name:'Workload'}).selectOption('own');
  await expect(lesson(page).locator('.lesson-row').nth(1).locator('.lesson-gene')).toHaveCount(2);
  await expect(page.locator('.lesson-key')).toContainText('vm1');
- await builder(page);await page.getByRole('button',{name:'Show'}).click();
- const editor=page.getByLabel('Experiment JSON');const request=JSON.parse(await editor.inputValue());
- request.tasks[0].cpuCores=99;await editor.fill(JSON.stringify(request));await page.getByRole('button',{name:'Apply JSON'}).click();
+ await builder(page);await page.getByLabel('task 0 cpuCores').fill('99');
  await nav(page,'Teaching mode').click();await page.getByRole('combobox',{name:'Workload'}).selectOption('own');
  await expect(page.getByRole('alert')).toContainText('no VM meets');
- await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
- await nav(page,'Teaching mode').click();await expect(page.getByRole('option',{name:/too large/})).toHaveAttribute('disabled','');
 });
 
 const slide=(page,name,value)=>page.getByRole('slider',{name}).fill(String(value));
 const ranked=page=>page.getByRole('table',{name:'Ranking'}).locator('tbody tr').evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent)));
 async function weigh(page){
- await open(page);await nav(page,'Weight sliders').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await open(page);await nav(page,'Weight sliders').click();
  await page.getByLabel(/^Seeds/).fill('5');
 }
-async function runWeights(page){await page.getByRole('button',{name:/^Run /}).click();await expect(page.getByRole('button',{name:'Run again',exact:true})).toBeVisible({timeout:80000});}
+async function runWeights(page){await page.getByRole('button',{name:/^Run (the algorithms|again)/}).click();await expect(page.getByRole('button',{name:'Run again',exact:true})).toBeVisible({timeout:80000});}
 
 test('42 weight sliders change the ranking at once',async({page})=>{
  await weigh(page);await expect(page.getByRole('slider',{name:'Makespan'})).toHaveValue('40');await runWeights(page);
@@ -535,4 +542,25 @@ test('44 weight sliders explain prices',async({page})=>{
  const speeds=await page.locator('.weight-price-grid span').allTextContents();
  for(const [i,text] of speeds.entries())await prices.nth(i).fill(String(Number(text.match(/(\d+) MIPS/)[1])/1000));
  await runWeights(page);await expect(page.getByText(/With these prices every schedule costs the same/)).toBeVisible();
+});
+
+test('45 the start page runs the example and shows its result',async({page})=>{
+ await open(page);await expect(page.getByText('Loaded now: the example workload, 50 tasks and 10 VMs.')).toBeVisible();
+ await page.getByRole('button',{name:'Run it now'}).click();await expect(page.getByRole('heading',{name:'What each VM does over time'})).toBeVisible({timeout:30000});
+ await nav(page,'Start here').click();await expect(page.getByText(/^SHADE, 50 tasks and 10 VMs. Fitness 0\.\d+/)).toBeVisible();
+ await page.getByRole('button',{name:'Open the result'}).click();await expect(page.getByRole('heading',{name:'Latest result'})).toBeVisible();
+ for(const [button,title] of [['Start the lesson','Teaching mode'],['Set up a comparison','Compare algorithms'],['Use a CSV file','Workload'],['Use a real trace','Trace import']]){
+  await nav(page,'Start here').click();await page.getByRole('button',{name:button}).click();await expect(page.getByRole('heading',{level:1,name:title})).toBeVisible();
+ }
+ await openSmall(page);await nav(page,'Start here').click();await expect(page.getByText('Loaded now: your workload, 2 tasks and 2 VMs.')).toBeVisible();
+ await page.getByRole('button',{name:'Load the example'}).click();await expect(page.getByText(/the example workload/)).toBeVisible();
+});
+test('46 one run of each algorithm, and saved runs are compared',async({page})=>{
+ await openSmall(page);await compare(page,'One run each');await page.getByRole('button',{name:'Run all three'}).click();
+ const table=page.getByRole('table',{name:'One run each'});await expect(table.locator('tbody tr')).toHaveCount(3,{timeout:30000});await expect(page.getByText('All runs used the same workload, seed and settings.')).toBeVisible();
+ const fitness=(await table.locator('tbody td:nth-child(5)').allTextContents()).map(Number);expect(fitness).toEqual([...fitness].sort((a,b)=>a-b));
+ await builder(page);await page.getByLabel('Random seed').fill('5');await page.getByRole('button',{name:'Run',exact:true}).click();await expect(page.getByText(/with seed 5\./)).toBeVisible({timeout:30000});
+ await nav(page,'Saved runs').click();const boxes=page.getByRole('table',{name:'Saved runs'}).getByRole('checkbox');await expect(boxes).toHaveCount(4);
+ for(const box of await boxes.all())await box.uncheck();await boxes.nth(0).check();await boxes.nth(1).check();
+ await page.getByRole('button',{name:'Compare selected (2)'}).click();await expect(page.getByText(/These runs used different workloads, seeds or settings/)).toBeVisible();await expect(table.locator('tbody tr')).toHaveCount(2);
 });

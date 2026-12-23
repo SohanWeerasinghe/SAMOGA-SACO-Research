@@ -149,8 +149,7 @@ export default function RepeatExperiment({onApply, disabled = false}) {
   }
 
   return <>
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / REPRODUCIBLE RUNS</div>
+    <div className="page-intro">
       <h1>Repeat an experiment</h1>
       <p>Open an experiment file, run it again on this computer and check whether every number
         comes out the same.</p>
@@ -172,7 +171,7 @@ export default function RepeatExperiment({onApply, disabled = false}) {
           <td><strong>{label}</strong></td><td>{value}</td></tr>)}
       </tbody></table></div>
         : <p className="muted">To make one, click Save experiment file next to the result of a single run,
-          a multi-seed experiment, a fair comparison or a sensitivity study. The file holds the tasks, VMs,
+          a comparison with many seeds, a fair comparison or a sensitivity study. The file holds the tasks, VMs,
           settings, seeds and results, and your own script if you used one. If the tasks come from a public
           trace, check the terms of the trace before you share the file.</p>}
 

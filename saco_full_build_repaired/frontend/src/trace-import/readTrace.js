@@ -30,7 +30,7 @@ export async function detectTrace(files) {
     if (!kind) {
       throw new Error(`${file.name} is not one of the supported trace files. Choose batch_task from `
         + 'Alibaba 2018, task_events from Google 2011, or the Azure 2020 packing trace. '
-        + 'A CSV of your own goes in the Workload manager.');
+        + 'A CSV of your own goes on the Workload page.');
     }
     kinds.add(kind);
   }

@@ -1,3 +1,4 @@
+import {ALGORITHM_NAMES} from './algorithms.js';
 import {api, downloadFile} from './backgroundJob.js';
 import {validateWorkload} from './WorkloadManager.jsx';
 import {openSandbox, runEverySetting, runForComparison} from './your-algorithm/sandbox.js';
@@ -13,12 +14,11 @@ const TINY = 1e-12;   // rounding in the last digit is not a difference
 
 export const TYPES = {
   single: 'Single run',
-  multiseed: 'Multi-seed experiment',
+  multiseed: 'Comparison with many seeds',
   comparison: 'Fair comparison',
   sensitivity: 'Sensitivity study'
 };
 
-const ALGORITHM_NAMES = {SHADE: 'SHADE', FIXED: 'Fixed GA', FITNESS_ADAPTIVE: 'Fitness-adaptive GA'};
 const ALGORITHMS = Object.keys(ALGORITHM_NAMES);
 
 export const workloadOf = ({type, request}) => type === 'single' ? request : request.workload;

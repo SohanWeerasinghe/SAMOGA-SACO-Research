@@ -59,7 +59,7 @@ export default function YourAlgorithm({request, onCompare, disabled = false}) {
       return;
     }
     if (!(request.maxEvaluations > 0)) {
-      setError('Set a positive evaluation budget in the Experiment builder first.');
+      setError('Set the evaluations per run to a number above 0 in Run an experiment first.');
       return;
     }
     setChecking(true);
@@ -78,8 +78,7 @@ export default function YourAlgorithm({request, onCompare, disabled = false}) {
   const locked = checking || disabled;
 
   return <>
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / YOUR ALGORITHM</div>
+    <div className="page-intro">
       <h1>Your algorithm</h1>
       <p>Write or upload a short JavaScript scheduler, then compare it with SHADE, the
         other GAs, Round-Robin and Min-Min on the same data.</p>

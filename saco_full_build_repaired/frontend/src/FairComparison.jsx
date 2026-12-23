@@ -1,11 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {downloadRows, useBackgroundJob} from './backgroundJob.js';
+import {exampleWorkload, isExample} from './exampleWorkload.js';
 import SaveExperiment from './SaveExperiment.jsx';
-import {parseWorkloadCSV, validateWorkload} from './WorkloadManager.jsx';
+import {validateWorkload} from './WorkloadManager.jsx';
 import {openSandbox, runForComparison} from './your-algorithm/sandbox.js';
 import {readAlgorithm} from './your-algorithm/storage.js';
-import exampleTasks from './example-workload/tasks.csv?raw';
-import exampleVms from './example-workload/vms.csv?raw';
 
 const STORAGE_KEY = 'saco.fair-comparison.v1';
 const SETTINGS = 18;    // 6 settings for each of the 3 built-in algorithms
@@ -180,11 +179,7 @@ export default function FairComparison({
 
   function loadExample() {
     setError('');
-    onApply({
-      ...structuredClone(request),
-      tasks: parseWorkloadCSV(exampleTasks, 'tasks'),
-      vms: parseWorkloadCSV(exampleVms, 'vms')
-    });
+    onApply({...request, ...exampleWorkload()});
   }
 
   async function start() {
@@ -237,23 +232,17 @@ export default function FairComparison({
   }
 
   return <>
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / FAIR COMPARISON</div>
-      <h1>Fair comparison</h1>
-      <p>Tunes every algorithm equally, tests them all on the same seeds, and checks
-        whether the difference is real or just chance.</p>
-    </div>
-
     <section className="panel">
       <div className="panel-heading">
         <div>
-          <h3>Current workload</h3>
-          <p>{request.tasks.length} tasks · {request.vms.length} VMs</p>
+          <h3>Fair comparison</h3>
+          <p>Tunes every algorithm equally, tests them all on the same seeds, and checks
+            whether the difference is real or just chance.</p>
         </div>
-        <button className="btn btn-secondary btn-small"
+        {!isExample(request) && <button className="btn btn-secondary btn-small"
           disabled={running || disabled} onClick={loadExample}>
           Load example workload
-        </button>
+        </button>}
       </div>
 
       <div className="multiseed-input-grid">
@@ -286,9 +275,9 @@ export default function FairComparison({
       </label>}
 
       <p className="muted">
-        <span>{totalRuns} runs</span>{withYours && ' plus yours'} · {request.maxEvaluations} evaluations per run ·
-        population {request.populationSize}. The workload, weights, budget and population
-        come from the Experiment builder.
+        <span>{request.tasks.length} tasks · {request.vms.length} VMs</span>
+        {' · '}<span>{totalRuns} runs</span>{withYours && ' plus yours'} · {request.maxEvaluations} evaluations per run ·
+        population {request.populationSize}. You can change these settings and the weights in Run an experiment.
       </p>
 
       <div className="actions">

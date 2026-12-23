@@ -12,10 +12,26 @@ bash start.sh
 
 Requires Java 17 or newer, Node/npm, and network access for npm install. Open http://localhost:3001 after startup. Ctrl+C stops this launcher and backend. The previous project is not overwritten. Java native-access/Unsafe warnings may appear with newer Java versions.
 
-## First check
-Click Run SAMOGA in the React console. The supplied workload is synthetic. t1 needs 8192 MB but vm1 only has 4096 MB, so t1 must use vm0. Inspect assignments, eligibility, execution completion/wait metrics and per-task start/finish times. Export request + result JSON from the same console.
+## Finding your way
+The app opens on Start here. An example workload with 50 tasks and 10 VMs is already loaded, so every button works at once.
 
-Second check: change t0.cpuCores from .3 to 3. Both VMs have 2 cores, so submission must fail with an INFEASIBLE error naming t0. Restore .3.
+| Menu | Pages |
+|---|---|
+| Learn | Teaching mode |
+| Set up | Workload, Trace import, Your algorithm |
+| Run | Run an experiment, Compare algorithms, Sensitivity view, Weight sliders |
+| Results | Latest result, Saved runs, Repeat an experiment |
+
+The line at the top shows which workload is loaded. Every page uses that workload and the settings from Run an experiment.
+
+## One run
+Click Run it now on Start here, or choose the algorithm and settings in Run an experiment and click Run. Latest result then shows the schedule and its scores.
+
+* Makespan is the work of the busiest VM, one task after another, without arrivals and waiting. The algorithms use this number.
+* Last task finishes comes from the simulation, where tasks arrive over time, wait for room and can run side by side. The two numbers are therefore different.
+* Every finished run is kept in Saved runs, in this browser.
+
+To see a capacity limit at work, give a task in Run an experiment more CPU cores than any VM has. The run does not start, and the message names the task.
 
 Other interfaces remain at http://localhost:8080/capacity.html and /assignment-import.html and /capacity-optimize.html.
 
@@ -36,8 +52,15 @@ Open Trace import, choose a trace file and click Import trace. The tasks and VMs
 * Task length is requested cores x run time x 1,000 MIPS. Arrival times and dependencies are not used.
 * The Google and Azure traces are published under CC-BY. Their pages say what to cite.
 
+## Compare algorithms
+Compare algorithms has three kinds of comparison:
+
+* Fair comparison tunes every algorithm and tests whether the difference could be chance. Use this one for conclusions.
+* Many seeds repeats the three genetic algorithms with the same settings, without tuning.
+* One run each is a quick first look. It also shows the runs you tick in Saved runs.
+
 ## Fair comparison
-Open Fair comparison and click Load example workload (50 tasks, 10 VMs), or use your own workload. Then click Start fair comparison.
+Open Compare algorithms and click Start fair comparison. It uses the workload that is loaded.
 
 1. Tuning: 6 settings for each algorithm, all on the same tuning seeds (from 101). The setting with the lowest mean fitness is chosen. These are the same settings as in `scripts/run_tuned_comparison.py`.
 2. Test: the chosen settings run on separate test seeds (from 1), the same for every algorithm. Every run uses exactly the same number of evaluations.
@@ -62,13 +85,13 @@ Weight sliders show how the ranking depends on what matters to you: makespan, co
 
 * Moving a slider scores the same schedules again with other weights. Click Run again with these weights to let the genetic algorithms look for new schedules. The page says which of the two you see.
 * Before the run, every genetic algorithm gets its best of 6 settings, tried on 5 separate seeds, as in the fair comparison.
-* Balance combines the RAM, storage, bandwidth and task fairness weights of the Experiment builder in their own proportions. With cost at 0% the fitness is the same as on the other pages.
+* Balance combines the RAM, storage, bandwidth and task fairness weights of Run an experiment in their own proportions. With cost at 0% the fitness is the same as on the other pages.
 * Cost is the busy time of every VM multiplied by its price. In the fitness it is divided by the lowest possible cost. The prices at the start are examples, not those of a provider, so enter your own if you have them.
 * If every VM asks the same price for the same amount of work, all schedules cost the same and cost cannot change the ranking.
 * Your own algorithm does not take part, because scripts cannot see the prices.
 
 ## Repeat an experiment
-Click Save experiment file next to the result of a single run, a multi-seed experiment, a fair comparison or a sensitivity study. The .json file holds the tasks, VMs, settings, seeds and results, and your own script if you used one.
+Click Save experiment file next to the result of a single run, a comparison with many seeds, a fair comparison or a sensitivity study. The .json file holds the tasks, VMs, settings, seeds and results, and your own script if you used one.
 
 Anyone with this app can open the file in Repeat an experiment and click Run it again. The page checks every number against the file (differences below 1e-12 count as equal) and says how many are the same.
 
@@ -80,7 +103,7 @@ Anyone with this app can open the file in Repeat an experiment and click Run it 
 Teaching mode shows one generation of the genetic algorithm in small steps: the population, the parents, crossover, mutation, the score and what the algorithm learns. Click Next step, or Play to let it run. Next generation continues the same run, up to generation 30.
 
 * Choose SHADE, Fixed GA or Fitness-adaptive GA to see how each one sets its rates.
-* The small example has 12 tasks and 4 VMs. A workload from the Experiment builder works too, with at most 24 tasks and 8 VMs.
+* The small example has 12 tasks and 4 VMs. The loaded workload works too, with at most 24 tasks and 8 VMs.
 * The steps come from a real run. The backend repeats the run with the same random numbers and checks every schedule against the SAMOGA engine before it shows the lesson.
 
 ## Your own algorithm

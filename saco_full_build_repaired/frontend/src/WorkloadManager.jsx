@@ -187,7 +187,7 @@ export function validateWorkload(tasks, vms) {
 
       if (!fits) {
         errors.push(
-          `Task ${task.id}: no VM satisfies all four resource demands.`
+          `Task ${task.id}: no VM is large enough for it.`
         );
       }
     });
@@ -213,7 +213,7 @@ export default function WorkloadManager({
       setDatasets(next);
       return true;
     } catch {
-      setNotice('Browser storage failed. Export or free storage space.');
+      setNotice('The browser has no space left. Delete a saved dataset first.');
       return false;
     }
   }
@@ -225,7 +225,7 @@ export default function WorkloadManager({
     }
 
     if (errors.length) {
-      setNotice('Fix workload validation errors before saving.');
+      setNotice('Solve the problems above before you save.');
       return;
     }
 
@@ -242,7 +242,7 @@ export default function WorkloadManager({
       setNotice(`Saved dataset: ${name.trim()}`);
       setName('');
     } else {
-      setNotice('Browser storage failed. Export or free storage space.');
+      setNotice('The browser has no space left. Delete a saved dataset first.');
     }
   }
 
@@ -261,7 +261,7 @@ export default function WorkloadManager({
       const problems = validateWorkload(next.tasks, next.vms);
       if (problems.length) {
         setNotice(
-          `Import rejected: ${problems.slice(0, 4).join(' | ')}`
+          `The file was not imported: ${problems.slice(0, 4).join(' | ')}`
         );
         return;
       }
@@ -269,7 +269,7 @@ export default function WorkloadManager({
       onApply(next);
       setNotice(`Imported ${items.length} ${kind} from ${file.name}.`);
     } catch (error) {
-      setNotice(`CSV import failed: ${error.message}`);
+      setNotice(`The file was not imported: ${error.message}`);
     }
   }
 
@@ -282,47 +282,46 @@ export default function WorkloadManager({
 
     const problems = validateWorkload(next.tasks, next.vms);
     if (problems.length) {
-      setNotice('Saved dataset failed validation: ' + problems[0]);
+      setNotice('This dataset has a problem: ' + problems[0]);
       return;
     }
 
     onApply(next);
-    setNotice(`Loaded ${dataset.name} into Experiment Builder.`);
+    setNotice(`Loaded ${dataset.name}. Every page uses it now.`);
   }
 
   function removeDataset(id) {
-    if (!window.confirm('Delete this browser-local dataset?')) return;
+    if (!window.confirm('Delete this saved dataset?')) return;
     if (persist(datasets.filter(d => d.id !== id))) {
       setNotice('Dataset deleted.');
     }
   }
 
   return <div className="workload-manager">
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / DATASETS</div>
-      <h1>Workload manager</h1>
-      <p>Import, validate, save and reuse task/VM workloads.
-        All datasets are stored locally in this browser.</p>
+    <div className="page-intro">
+      <h1>Workload</h1>
+      <p>The tasks and VMs that every page works with. Load your own from CSV files, or keep
+        several and switch between them.</p>
     </div>
 
     <section className="panel">
       <div className="panel-heading">
         <div>
-          <h3>Current workload</h3>
+          <h3>Loaded now</h3>
           <p>{request.tasks.length} tasks · {request.vms.length} VMs</p>
         </div>
       </div>
 
       <div className="workload-actions">
         <label className="btn btn-secondary">
-          Import task CSV
+          Import tasks (CSV)
           <input type="file" accept=".csv,text/csv"
             disabled={disabled}
             onChange={e => importCSV(e, 'tasks')}/>
         </label>
 
         <label className="btn btn-secondary">
-          Import VM CSV
+          Import VMs (CSV)
           <input type="file" accept=".csv,text/csv"
             disabled={disabled}
             onChange={e => importCSV(e, 'vms')}/>
@@ -330,9 +329,9 @@ export default function WorkloadManager({
       </div>
 
       <p className="muted">
-        Task columns: id, cpuCores, ramMb, storageMb,
+        The first line of the file names the columns. Tasks: id, cpuCores, ramMb, storageMb,
         bandwidthMbps, lengthMI, arrivalSeconds.
-        VM columns: id, mips, cpuCores, ramMb,
+        VMs: id, mips, cpuCores, ramMb,
         storageMb, bandwidthMbps.
       </p>
 
@@ -340,8 +339,8 @@ export default function WorkloadManager({
         errors.length ? 'is-warning' : 'is-valid'
       }`}>
         {errors.length
-          ? `${errors.length} validation issue(s) found.`
-          : 'Workload validation passed.'}
+          ? `${errors.length} ${errors.length === 1 ? 'problem' : 'problems'} found.`
+          : 'No problems found. Every task fits on at least one VM.'}
       </div>
 
       {errors.length > 0 && <ul className="workload-errors">
@@ -350,15 +349,15 @@ export default function WorkloadManager({
 
       <button className="btn btn-secondary"
         disabled={disabled}
-        onClick={() => onApply(request, 'builder')}>
-        Edit tasks and VMs in Experiment Builder
+        onClick={() => onApply(request, 'run')}>
+        Edit the tasks and VMs
       </button>
     </section>
 
     <section className="panel">
       <div className="panel-heading">
-        <div><h3>Save reusable dataset</h3>
-          <p>Save the currently configured tasks and VMs.</p></div>
+        <div><h3>Keep this workload</h3>
+          <p>It is saved in this browser under the name you choose.</p></div>
       </div>
 
       <div className="workload-fields">
@@ -368,16 +367,16 @@ export default function WorkloadManager({
             placeholder="Alibaba pilot workload A"/>
         </label>
 
-        <label>Source / provenance
+        <label>Where it comes from
           <input value={source} disabled={disabled}
             onChange={e => setSource(e.target.value)}
-            placeholder="Synthetic / imported CSV / research trace"/>
+            placeholder="My own CSV, or the name of a public trace"/>
         </label>
 
         <label>Description
           <textarea value={description} disabled={disabled}
             onChange={e => setDescription(e.target.value)}
-            placeholder="Units, transformations and dataset notes"/>
+            placeholder="Notes for later"/>
         </label>
       </div>
 
@@ -390,13 +389,13 @@ export default function WorkloadManager({
       <div className="panel-heading">
         <div><h3>Saved datasets <span className="count">
           {datasets.length}</span></h3>
-          <p>Reusable workloads in this browser profile.</p></div>
+          <p>Load one to use it on every page.</p></div>
       </div>
 
       {!datasets.length
         ? <div className="empty-state">
-            <h3>No datasets saved yet</h3>
-            <p>Import a CSV or save your current workload.</p>
+            <h3>Nothing saved yet</h3>
+            <p>Save the workload above and it appears here.</p>
           </div>
         : <div className="table-scroll"><table>
             <thead><tr>

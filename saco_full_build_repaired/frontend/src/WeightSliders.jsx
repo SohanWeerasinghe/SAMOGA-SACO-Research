@@ -1,13 +1,12 @@
 import {useEffect, useMemo, useState} from 'react';
 import {useBackgroundJob} from './backgroundJob.js';
+import {exampleWorkload, isExample} from './exampleWorkload.js';
 import SaveExperiment from './SaveExperiment.jsx';
-import {parseWorkloadCSV, validateWorkload} from './WorkloadManager.jsx';
+import {validateWorkload} from './WorkloadManager.jsx';
 import {
   CLEAR, GOALS, chanceOfFirst, contestants, examplePrices, rank, resamples, sharesOf, slidersOf,
   weightsFor, winnersAlong
 } from './weights.js';
-import exampleTasks from './example-workload/tasks.csv?raw';
-import exampleVms from './example-workload/vms.csv?raw';
 
 const STORAGE_KEY = 'saco.weights.v1';
 const TUNING_SEEDS = 5;
@@ -180,8 +179,7 @@ export default function WeightSliders({request, onApply, disabled = false}) {
   }
 
   return <div className="result-stack">
-    <div className="page-intro compact">
-      <div className="eyebrow">RESEARCH / WEIGHTS</div>
+    <div className="page-intro">
       <h1>Weight sliders</h1>
       <p>Decide how much makespan, cost and balance matter, and watch the ranking of the algorithms change.</p>
     </div>
@@ -192,11 +190,9 @@ export default function WeightSliders({request, onApply, disabled = false}) {
           <h3>What matters to you?</h3>
           <p>{request.tasks.length} tasks · {request.vms.length} VMs</p>
         </div>
-        <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => onApply({
-          ...structuredClone(request),
-          tasks: parseWorkloadCSV(exampleTasks, 'tasks'),
-          vms: parseWorkloadCSV(exampleVms, 'vms')
-        })}>Load example workload</button>
+        {!isExample(request) && <button className="btn btn-secondary btn-small" disabled={busy} onClick={() => onApply({
+          ...request, ...exampleWorkload()
+        })}>Load example workload</button>}
       </div>
 
       <div className="weight-sliders">{GOALS.map(([goal, name]) => <label key={goal}>

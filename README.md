@@ -20,8 +20,8 @@ It has two parts:
   schedules. With `capacityAware` on, SACO only lets a task use a VM that fits
   it on all four resources (CPU cores, RAM, storage, bandwidth), and the
   execution simulation checks that tasks running at the same time on a VM never
-  reserve more than its capacity on any of the four. The console's Fair comparison
-  page tunes the three GA modes equally, tests them on the same seeds and runs
+  reserve more than its capacity on any of the four. The console's fair
+  comparison tunes the three GA modes equally, tests them on the same seeds and runs
   significance tests. A user's own algorithm, written as a short script, can be
   added to that comparison. The Trace import page turns the public Alibaba 2018,
   Google 2011 and Azure 2020 traces into workloads. The Sensitivity view shows how
