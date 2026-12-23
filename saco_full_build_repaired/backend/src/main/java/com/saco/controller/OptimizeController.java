@@ -3,6 +3,7 @@ package com.saco.controller;
 import com.saco.model.Models.*;
 import com.saco.service.SamogaOrchestrationService;
 import com.saco.service.ClusterStateService;
+import com.saco.service.OnlineLimits;
 import com.saco.service.TelemetryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,9 @@ public class OptimizeController {
     @Autowired
     private TelemetryService telemetryService;
 
+    @Autowired
+    private OnlineLimits limits;
+
     // Health
 
     @GetMapping("/health")
@@ -46,7 +50,8 @@ public class OptimizeController {
         return ResponseEntity.ok(Map.of(
             "status",  "UP",
             "service", "SACO Control Plane",
-            "version", "1.0.0"
+            "version", "1.0.0",
+            "online",  String.valueOf(limits.online())
         ));
     }
 

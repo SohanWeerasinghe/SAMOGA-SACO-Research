@@ -31,9 +31,11 @@ public class SensitivityService {
     private static final double CLEAR = 0.975;   // share of resamples that must agree
 
     private final JobQueue jobs;
+    private final OnlineLimits limits;
 
-    public SensitivityService(JobQueue jobs) {
+    public SensitivityService(JobQueue jobs, OnlineLimits limits) {
         this.jobs = jobs;
+        this.limits = limits;
     }
 
     public String submit(SensitivityRequest req) {
@@ -50,6 +52,7 @@ public class SensitivityService {
         List<Algorithm> algorithms = POPULATION.equals(req.change)
                 ? withPopulationSizes(w) : ComparisonService.ALGORITHMS;
         int settings = algorithms.stream().mapToInt(a -> a.settings().size()).sum();
+        limits.check(w, (long) settings * req.seeds, jobs.running());
         return jobs.submit(SensitivityResult.class, settings * req.seeds,
                 job -> study(req, eligible, algorithms, job));
     }

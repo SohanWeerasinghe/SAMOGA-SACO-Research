@@ -75,9 +75,11 @@ public class ComparisonService {
     }
 
     private final JobQueue jobs;
+    private final OnlineLimits limits;
 
-    public ComparisonService(JobQueue jobs) {
+    public ComparisonService(JobQueue jobs, OnlineLimits limits) {
         this.jobs = jobs;
+        this.limits = limits;
     }
 
     // Public API
@@ -88,8 +90,9 @@ public class ComparisonService {
                 ? CapacitySupport.eligibility(req.workload) : null;
         if (req.custom != null) validateCustom(req, eligible);
         int settings = ALGORITHMS.stream().mapToInt(a -> a.settings().size()).sum();
-        return jobs.submit(ComparisonResult.class,
-                settings * req.tuningSeeds + ALGORITHMS.size() * req.testSeeds,
+        int runs = settings * req.tuningSeeds + ALGORITHMS.size() * req.testSeeds;
+        limits.check(req.workload, runs, jobs.running());
+        return jobs.submit(ComparisonResult.class, runs,
                 job -> compare(req, eligible, job));
     }
 

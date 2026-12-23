@@ -90,6 +90,13 @@ public class JobQueue {
         });
     }
 
+    /** Jobs that are waiting or running. */
+    long running() {
+        synchronized (jobs) {
+            return jobs.values().stream().filter(job -> "RUNNING".equals(job.status)).count();
+        }
+    }
+
     /** Null when there is no job of this type with this id. */
     @SuppressWarnings("unchecked")
     <T> Job<T> find(String id, Class<T> type) {

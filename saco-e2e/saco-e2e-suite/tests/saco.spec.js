@@ -607,3 +607,14 @@ test('49 a chart is downloaded in light colors in dark mode too',async({page})=>
  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export SVG'}).first().click();
  const svg=require('fs').readFileSync(await (await download).path(),'utf8');expect(svg).not.toContain('var(');expect(svg).toContain('fill="#ffffff"');
 });
+test('50 the online version says that it is limited',async({page})=>{
+ await open(page);await expect(page.getByText('This online version runs')).toHaveCount(0);
+ await page.route('**/api/v1/health',route=>route.fulfill({json:{status:'UP',online:'true'}}));
+ await page.route('**/api/v1/comparisons',route=>route.fulfill({status:400,json:{error:'This experiment is 7.8 times too big for the online version.'}}));
+ for(const colorScheme of ['light','dark']){
+  await page.emulateMedia({colorScheme});await page.reload();await expect(page.getByText('This online version runs')).toBeVisible();
+  await page.waitForTimeout(250);expect(await hardToRead(page)).toEqual([]);
+ }
+ await page.getByRole('button',{name:'Set up a comparison'}).click();await page.getByRole('button',{name:'Start fair comparison'}).click();
+ await expect(page.getByRole('alert')).toContainText('7.8 times too big');
+});

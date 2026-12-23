@@ -66,6 +66,7 @@ export default function SacoConsole() {
   const [result, setResult] = useState(null);
   const [submitted, setSubmitted] = useState(null);
   const [health, setHealth] = useState('checking');
+  const [hosted, setHosted] = useState(false);
   const [comparisonIds, setComparisonIds] = useState([]);
   const [batchProgress, setBatchProgress] = useState('');
   const [batchRunning, setBatchRunning] = useState(false);
@@ -118,7 +119,11 @@ export default function SacoConsole() {
 
   useEffect(() => {
     let active = true;
-    api('/health').then(() => active && setHealth('online')).catch(() => active && setHealth('offline'));
+    api('/health').then(info => {
+      if (!active) return;
+      setHealth('online');
+      setHosted(info?.online === 'true');
+    }).catch(() => active && setHealth('offline'));
     return () => { active = false; };
   }, []);
 
@@ -386,7 +391,7 @@ export default function SacoConsole() {
       </header>
 
       <main className="content" id="saco-main" tabIndex="-1">
-        {page === 'start' && <StartPage request={request} result={result} submitted={submitted} busy={locked}
+        {page === 'start' && <StartPage hosted={hosted} request={request} result={result} submitted={submitted} busy={locked}
           onRun={run} onExample={() => applyWorkload({...request, ...exampleWorkload()})} onOpen={open}/>}
         {page === 'teaching' && <TeachingMode request={request}/>}
         {page === 'workloads' && <WorkloadManager {...workload}/>}

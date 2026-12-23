@@ -73,6 +73,7 @@ results.
 | `experiments/` | Summary CSVs of the October synthetic experiments, run with an earlier SHADE version (see [experiments/README.md](experiments/README.md)). |
 | `results/` | Alibaba experiments: default settings and the equal-tuning comparison (see [results/README.md](results/README.md)). |
 | `start.sh` | Starts the SACO backend and console together, and builds the backend the first time. |
+| `render.yaml` | Settings for hosting SACO on Render, see [Host it online](#host-it-online). |
 | `docs/images/` | Pictures of the console for this page. |
 
 ## Requirements
@@ -141,14 +142,36 @@ http://localhost:8080 (`/capacity.html`, `/assignment-import.html`,
 `/capacity-optimize.html`). `start.sh` only builds the backend when it is missing, so
 after a change to the backend, build it again with the commands above.
 
-**SACO with Docker** (instead of `start.sh`, without installing Java, Maven or Node):
+## Host it online
 
-```bash
-cd saco_full_build_repaired
-docker compose up --build
-```
+SACO can run on a public address with the free plan of [Render](https://render.com).
+Render reads `render.yaml`, builds `saco_full_build_repaired/Dockerfile` and serves the
+console and the backend together from one address.
 
-Then open http://localhost:3000. Stop it with Ctrl+C.
+1. Sign up at [dashboard.render.com](https://dashboard.render.com) with the GitHub account
+   that holds this repository (or a fork of it).
+2. Click **New**, then **Blueprint**, and connect the repository.
+3. Give the Blueprint a name, keep the branch `main`, and check that the plan shown is free.
+4. Click **Deploy Blueprint** and wait until the service `saco` is live. Its page shows the
+   address, which ends in `onrender.com`.
+
+After that, every push to `main` updates the site. To take it offline, suspend or delete
+the service in its settings on Render.
+
+What to expect from the free plan:
+
+* **It sleeps.** After 15 minutes without visitors Render stops the server. The next visitor
+  waits about a minute while it starts again. Results stay in the visitor's browser, but an
+  experiment that was still running is lost.
+* **It is slow.** The free server has a tenth of a processor and 512 MB of memory. In a test
+  with the same limits, the fair comparison of the example workload took about two minutes.
+* **Experiments are limited**, because anyone with the address can start them: up to 1,000
+  tasks, 200 VMs and 200 million task evaluations (tasks x evaluations x runs) per
+  experiment, and only a few at once. The page says so when one is refused. Change
+  the limit with the environment variable `SACO_ONLINE_MAX_WORK` on Render.
+* Only the console and the addresses it needs can be reached. There is no login.
+
+`start.sh` has none of these limits.
 
 ## Main finding
 

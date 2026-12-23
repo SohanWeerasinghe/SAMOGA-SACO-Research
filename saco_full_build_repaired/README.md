@@ -37,7 +37,8 @@ docker compose up --build
 ```
 
 The console is on http://localhost:3000 again. Prometheus runs on port 9090 and an empty
-Grafana on port 3002. Neither is needed for the console.
+Grafana on port 3002. Neither is needed for the console. The same Dockerfile also builds the
+online version, which has limits (see "Host it online" in the main README).
 
 Tests: `cd backend && mvn test`.
 

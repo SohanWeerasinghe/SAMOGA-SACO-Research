@@ -1,0 +1,9 @@
+# Hosting on Render, see "Host it online" in README.md.
+services:
+  - type: web
+    name: saco
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: saco_full_build_repaired
+    healthCheckPath: /api/v1/health

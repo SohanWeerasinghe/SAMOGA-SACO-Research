@@ -27,6 +27,11 @@ public class SamogaOrchestrationService {
     @Autowired(required = false)
     private SimpMessagingTemplate websocket;
 
+    private static final int KEPT_JOBS = 100;
+
+    @Autowired
+    private OnlineLimits limits;
+
     // Active jobs: jobId → result future
     private final Map<String, CompletableFuture<OptimizeResponse>> jobs
             = new ConcurrentHashMap<>();
@@ -38,6 +43,9 @@ public class SamogaOrchestrationService {
     private final Map<String, Double> bestFitnessTracker
             = new ConcurrentHashMap<>();
 
+    // Job ids, oldest first
+    private final Queue<String> order = new ArrayDeque<>();
+
     // Public API
 
     /**
@@ -46,6 +54,7 @@ public class SamogaOrchestrationService {
      * or listens on WebSocket /topic/jobs/{id}.
      */
     public String submitAsync(OptimizeRequest req) {
+        limits.check(req, 1, jobs.values().stream().filter(job -> !job.isDone()).count());
         if (req.capacityAware) com.saco.execution.CapacitySupport.eligibility(req);
         String jobId = "job-" + UUID.randomUUID().toString().substring(0, 8);
         generationCounters.put(jobId, new AtomicInteger(0));
@@ -54,7 +63,19 @@ public class SamogaOrchestrationService {
         CompletableFuture<OptimizeResponse> future =
                 CompletableFuture.supplyAsync(() -> runOptimization(jobId, req));
         jobs.put(jobId, future);
+        forgetOldJobs(jobId);
         return jobId;
+    }
+
+    /** Only the last jobs are kept, so a server that runs for weeks does not run out of memory. */
+    private synchronized void forgetOldJobs(String newest) {
+        order.add(newest);
+        while (order.size() > KEPT_JOBS && jobs.get(order.peek()).isDone()) {
+            String oldest = order.remove();
+            jobs.remove(oldest);
+            generationCounters.remove(oldest);
+            bestFitnessTracker.remove(oldest);
+        }
     }
 
     /**
@@ -62,6 +83,8 @@ public class SamogaOrchestrationService {
      * Only suitable for small workloads (< 1000 tasks).
      */
     public OptimizeResponse runSync(OptimizeRequest req) {
+        if (limits.online())
+            throw new IllegalArgumentException("Use mode async in the online version");
         if (req.capacityAware) com.saco.execution.CapacitySupport.eligibility(req);
         String jobId = "sync-" + UUID.randomUUID().toString().substring(0, 8);
         return runOptimization(jobId, req);

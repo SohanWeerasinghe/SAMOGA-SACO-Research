@@ -10,7 +10,7 @@ function Choice({title, text, action, onClick, disabled}) {
   </section>;
 }
 
-export default function StartPage({request, result, submitted, busy, onRun, onExample, onOpen}) {
+export default function StartPage({hosted, request, result, submitted, busy, onRun, onExample, onOpen}) {
   const {tasks: {length: tasks}, vms: {length: vms}} = request;
   const example = isExample(request);
 
@@ -18,6 +18,12 @@ export default function StartPage({request, result, submitted, busy, onRun, onEx
     <PageIntro title="What do you want to do?">
       SACO shares cloud tasks among virtual machines (VMs) and shows how well each algorithm does it.
     </PageIntro>
+
+    {hosted && <div className="comparison-notice is-valid">
+      This online version runs on a small shared server, so big experiments are refused and a comparison takes a
+      few minutes. For more, <a href="https://github.com/SohanWeerasinghe/SAMOGA-SACO-Research#quick-start"
+        target="_blank" rel="noreferrer">run SACO on your own computer</a>.
+    </div>}
 
     <div className="start-choices">
       <Choice title="Learn how it works" action="Start the lesson" onClick={() => onOpen('teaching')}
