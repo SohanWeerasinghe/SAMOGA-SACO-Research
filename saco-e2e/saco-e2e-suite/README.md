@@ -1,6 +1,6 @@
 # SACO browser E2E suite
 
-Playwright tests for the SACO React console. Start the backend on :8080 and the frontend on :3000 first.
+Playwright tests for the SACO React console. Start the app first with `bash start.sh` in the repository root.
 
 ## Install
 
@@ -10,10 +10,13 @@ From the repository root:
 cd saco-e2e/saco-e2e-suite
 npm install
 npx playwright install chromium
-npm test
+SACO_URL=http://localhost:3001 npm test
 ```
 
-For screenshots/traces of failures: `npx playwright show-report`. Results are written under `saco-e2e/test-results` and `saco-e2e/playwright-report`.
+Without `SACO_URL` the tests look for the console on port 3000, where Docker and the
+`start.sh` in `saco_full_build_repaired` put it.
+
+For screenshots/traces of failures: `npx playwright show-report`. Results are written to `test-results` and `playwright-report` in this folder.
 
 ## Scope
 

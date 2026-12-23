@@ -19,17 +19,25 @@ start.sh     Builds and starts backend and console
 
 ## Run
 
+The easiest way is `bash start.sh` in the repository root (console on
+http://localhost:3001). The `start.sh` in this folder is meant for development. It builds the
+backend every time:
+
 ```bash
-cd backend && mvn clean package && cd ..
 bash start.sh
 ```
 
-The API runs on http://localhost:8080 (health check at `/api/v1/health`) and
-the console on http://localhost:3000. With Docker:
+The API then runs on http://localhost:8080 (health check at `/api/v1/health`) and
+the console on http://localhost:3000.
+
+With Docker, no Java, Maven or Node is needed:
 
 ```bash
 docker compose up --build
 ```
+
+The console is on http://localhost:3000 again. Prometheus runs on port 9090 and an empty
+Grafana on port 3002. Neither is needed for the console.
 
 Tests: `cd backend && mvn test`.
 
@@ -54,6 +62,5 @@ Tests: `cd backend && mvn test`.
 | WS   | /ws, topic /topic/jobs/{id} | Job updates (STOMP) |
 | POST | /scheduler/filter, /scheduler/prioritize | Kubernetes scheduler extender |
 
-The Kubernetes and Prometheus parts are examples and were not tested on a real
-cluster. See `SACO_CONSOLE_GUIDE.md` for a walk-through of the console and the
+The Kubernetes files are examples and were not tested on a real cluster. See `SACO_CONSOLE_GUIDE.md` for a walk-through of the console and the
 capacity checks.

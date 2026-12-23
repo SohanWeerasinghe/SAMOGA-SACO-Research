@@ -1,16 +1,14 @@
-# SACO complete capacity-aware build
+# SACO console guide
 
-Includes updated standalone SAMOGA source + framework JAR, SACO backend + runnable backend JAR, React console, capacity validator, assignment import bridge, standalone capacity optimization page, fixtures and checks. No separate patch installation is needed.
+What every page of the console does, and how to check the build.
 
-## Start on macOS
-Build the backend first (see the main README).
-
+## Start
 ```bash
 # from the repository root
 bash start.sh
 ```
 
-Requires Java 17 or newer, Node/npm, and network access for npm install. Open http://localhost:3001 after startup. Ctrl+C stops this launcher and backend. The previous project is not overwritten. Java native-access/Unsafe warnings may appear with newer Java versions.
+This needs Java 17 or newer, Maven, Node.js with npm, and a network connection the first time. Open http://localhost:3001 when the terminal shows that address. Ctrl+C stops the console and the backend. Newer Java versions may print warnings about native access or Unsafe, which are harmless.
 
 ## Finding your way
 The app opens on Start here. An example workload with 50 tasks and 10 VMs is already loaded, so every button works at once.
@@ -35,7 +33,7 @@ Click Run it now on Start here, or choose the algorithm and settings in Run an e
 
 To see a capacity limit at work, give a task in Run an experiment more CPU cores than any VM has. The run does not start, and the message names the task.
 
-Other interfaces remain at http://localhost:8080/capacity.html and /assignment-import.html and /capacity-optimize.html.
+The backend also serves three simple pages of its own: http://localhost:8080/capacity.html, /assignment-import.html and /capacity-optimize.html.
 
 ## Trace import
 Open Trace import, choose a trace file and click Import trace. The tasks and VMs become the current workload. Compare the algorithms on it then runs the Fair comparison.
@@ -147,8 +145,8 @@ mvn clean package -DskipTests
 ```
 
 ## Implemented and limits
-capacityAware defaults false in the API for backward compatibility; the new console example explicitly enables it. Every task and VM needs explicit cpuCores; no inference from cpuRequest. Eligibility checks that each task fits the VM on all four resources (CPU cores, RAM, storage, bandwidth), and concurrent reservations are checked over time. Impossible requests are declined before async submission. Initialization and mutation repair and the existing reassignment path respect eligibility. Final assignments undergo automatic reservation simulation. The optimizer metrics remain serial-objective metrics; execution metrics are returned separately.
+capacityAware is off by default in the API. The console switches it on. Every task and VM needs explicit cpuCores; no inference from cpuRequest. Eligibility checks that each task fits the VM on all four resources (CPU cores, RAM, storage, bandwidth), and concurrent reservations are checked over time. Impossible requests are declined before async submission. Initialization and mutation repair and the existing reassignment path respect eligibility. Final assignments undergo automatic reservation simulation. The optimizer metrics remain serial-objective metrics; execution metrics are returned separately.
 
 The validator retains fixed MI/MIPS durations even when tasks overlap. CPU, RAM, storage and bandwidth utilization describe simulated reservations, not measured hardware utilization. Arrival times affect execution simulation, not optimizer fitness. No starvation guarantee, CPU-sharing model, dynamic capacity, live cluster deployment or software novelty is established. Reported capacityViolations is not an independent audit counter; tests separately inspect overlapping resource reservations.
 
-The prior working source and exported fixtures are included. Editing the RAM-test fixture changed workload settings without rerunning its recorded optimization; use it only as a validation test. Current tests/results are not a full research experiment.
+Editing the RAM-test fixture changed workload settings without rerunning its recorded optimization; use it only as a validation test. Current tests/results are not a full research experiment.

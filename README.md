@@ -32,6 +32,33 @@ It has two parts:
   and is not part of the dissertation. The dissertation results come from
   running SAMOGA directly, not through SACO.
 
+## Quick start
+
+With Java 17 or newer, Maven and Node.js installed (see [Requirements](#requirements)):
+
+```bash
+git clone https://github.com/SohanWeerasinghe/SAMOGA-SACO-Research.git
+cd SAMOGA-SACO-Research
+bash start.sh
+```
+
+The first start builds the backend and downloads the packages it needs, which takes a
+few minutes. When the terminal shows the address http://localhost:3001, open it in
+Chrome and click **Run it now**. An example workload is already loaded and no dataset is
+needed. Ctrl+C in the terminal stops everything.
+
+![The start page of the console](docs/images/start-page.png)
+
+| | |
+|---|---|
+| ![Result of one run](docs/images/result.png) | ![Fair comparison](docs/images/fair-comparison.png) |
+| One run: what each VM does over time | Fair comparison: is the difference real or chance? |
+| ![Teaching mode](docs/images/teaching-mode.png) | ![Weight sliders in dark mode](docs/images/weight-sliders.png) |
+| Teaching mode: one generation, step by step | Weight sliders, shown in dark mode |
+
+The pictures show the example workload of 50 tasks and 10 VMs, not the dissertation
+results.
+
 ## Repository layout
 
 | Folder | Contents |
@@ -45,7 +72,8 @@ It has two parts:
 | `research-tools/`, `research-workloads/` | Synthetic workload generator, the generated cross-workload task/VM sets, and significance analysis. |
 | `experiments/` | Summary CSVs of the October synthetic experiments, run with an earlier SHADE version (see [experiments/README.md](experiments/README.md)). |
 | `results/` | Alibaba experiments: default settings and the equal-tuning comparison (see [results/README.md](results/README.md)). |
-| `start.sh` | Starts the SACO backend and console together. |
+| `start.sh` | Starts the SACO backend and console together, and builds the backend the first time. |
+| `docs/images/` | Pictures of the console for this page. |
 
 ## Requirements
 
@@ -103,14 +131,24 @@ The first run scans the whole trace (a few minutes). `--task-cache` stores the
 **The SACO console:**
 
 ```bash
-bash start.sh
+bash start.sh   # from the repository root
 ```
 
-Then open http://localhost:3001. The backend serves its API and extra pages on
-http://localhost:8080 (`/capacity.html`, `/assignment-import.html`,
-`/capacity-optimize.html`). The guide in
+Then open http://localhost:3001. The guide in
 [saco_full_build_repaired/SACO_CONSOLE_GUIDE.md](saco_full_build_repaired/SACO_CONSOLE_GUIDE.md)
-walks through a first check.
+explains every page. The backend serves its API and three extra pages on
+http://localhost:8080 (`/capacity.html`, `/assignment-import.html`,
+`/capacity-optimize.html`). `start.sh` only builds the backend when it is missing, so
+after a change to the backend, build it again with the commands above.
+
+**SACO with Docker** (instead of `start.sh`, without installing Java, Maven or Node):
+
+```bash
+cd saco_full_build_repaired
+docker compose up --build
+```
+
+Then open http://localhost:3000. Stop it with Ctrl+C.
 
 ## Main finding
 
@@ -200,6 +238,25 @@ These are design choices, not measurements, and are stated in the dissertation:
   Alibaba experiments divide that load by the VM's capacity. Fitness values from
   the console are comparable with `results/` only with "Balance load by VM size"
   (`balanceByVmSize` in the API) switched on.
+
+## Limits
+
+* **One real workload for the main result.** The dissertation comparison uses one sample
+  of 1,000 Alibaba tasks, 10 VMs and one set of objective weights. Other workloads can
+  give another order.
+* **A simple search comes close.** On the same Alibaba tasks, the hill-climbing example
+  of the Your algorithm page reached a mean fitness of 0.5258, against 0.5217 for SHADE,
+  with no clear difference between them. The results do not show that a genetic
+  algorithm is needed for this workload.
+* **Tuning in the console is less strict.** The fair comparison tunes on the workload it
+  tests, only with other seeds. The dissertation tuned on a separate task sample.
+* **Prices are examples.** The cost in the weight sliders uses made-up prices per hour,
+  not those of a provider.
+* **Teaching mode is small.** It shows at most 24 tasks, 8 VMs and 30 generations with a
+  population of 10. It explains the method and is not evidence for it.
+* **Everything is simulated.** SACO checks and simulates schedules. It does not run tasks
+  on real machines, and the Kubernetes files are untested examples.
+* **Tested in Chrome only.** Safari, Firefox and Edge were not tested.
 
 ## Dataset terms
 
