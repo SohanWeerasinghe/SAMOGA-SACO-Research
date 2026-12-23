@@ -121,6 +121,8 @@ export default function YourAlgorithm({request, onCompare, disabled = false}) {
       </div>
 
       {error && <div className="comparison-notice is-warning" role="alert">{error}</div>}
+      {saved.name && <p className="muted">Compare it opens the Fair comparison page and starts the
+        comparison there. The result appears on that page.</p>}
       {checked && <div className="comparison-notice is-valid" role="status">
         <b>{checked.name} works.</b> One run on the current workload ({request.tasks.length} tasks,{' '}
         {request.vms.length} VMs) scored {checked.fitness.toFixed(4)}, used{' '}

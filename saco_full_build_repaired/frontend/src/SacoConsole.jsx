@@ -74,6 +74,7 @@ function WorkloadTable({ title, description, items, fields, kind, onUpdate, onAd
 }
 export default function SacoConsole() {
   const [page,setPage] = useState('overview');
+  const [startComparison,setStartComparison] = useState(false);
   const [request,setRequest] = useState(defaultRequest);
   const [raw,setRaw] = useState(JSON.stringify(defaultRequest,null,2));
   const [advanced,setAdvanced] = useState(false);
@@ -478,8 +479,8 @@ setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('
       </>}
 
       {page==='multiseed'&&<MultiSeedRunner request={request} disabled={busy || batchRunning}/>}
-      {page==='algorithm'&&<YourAlgorithm request={request} onCompare={()=>setPage('fair')} disabled={busy || batchRunning}/>}
-      {page==='fair'&&<FairComparison request={request} onApply={applyWorkload} disabled={busy || batchRunning}/>}
+      {page==='algorithm'&&<YourAlgorithm request={request} onCompare={()=>{setStartComparison(true);setPage('fair');}} disabled={busy || batchRunning}/>}
+      {page==='fair'&&<FairComparison startNow={startComparison} onStarted={()=>setStartComparison(false)} request={request} onApply={applyWorkload} disabled={busy || batchRunning}/>}
 {page==='workloads'&&
         <WorkloadManager
           request={request}

@@ -173,7 +173,9 @@ function Results({result}) {
   </>;
 }
 
-export default function FairComparison({request, onApply, disabled = false}) {
+export default function FairComparison({
+  request, onApply, startNow = false, onStarted, disabled = false
+}) {
   const [tuningSeeds, setTuningSeeds] = useState(10);
   const [testSeeds, setTestSeeds] = useState(30);
   const [status, setStatus] = useState(readSaved);
@@ -182,6 +184,7 @@ export default function FairComparison({request, onApply, disabled = false}) {
   const [includeYours, setIncludeYours] = useState(true);
   const [scriptProgress, setScriptProgress] = useState(null);
   const sandbox = useRef(null);
+  const resultRef = useRef(null);
   const withYours = includeYours && !!yours?.name;
   const [error, setError] = useState('');
 
@@ -221,6 +224,26 @@ export default function FairComparison({request, onApply, disabled = false}) {
   // Leaving the page stops a script that is still running.
   useEffect(() => () => sandbox.current?.close(), []);
 
+  // "Compare it" on the Your algorithm page opens this page and starts at once.
+  useEffect(() => {
+    if (!startNow) return;
+    window.scrollTo(0, 0);
+    const timer = setTimeout(() => {
+      onStarted();
+      if (!running) start();
+    });
+    return () => clearTimeout(timer);
+  }, [startNow]);
+
+  // Bring a new result into view when a comparison finishes on this page.
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && status?.status === 'COMPLETE') {
+      resultRef.current?.scrollIntoView({block: 'start'});
+    }
+    wasRunning.current = running;
+  }, [running, status]);
+
   function loadExample() {
     setError('');
     onApply({
@@ -237,6 +260,7 @@ export default function FairComparison({request, onApply, disabled = false}) {
       return;
     }
     setError('');
+    setStatus(null);   // an old result must not look like the new one
     setStarting(true);
     try {
       const custom = withYours ? await runYours() : null;
@@ -371,6 +395,8 @@ export default function FairComparison({request, onApply, disabled = false}) {
         {error || `The comparison failed: ${status.error}`}
       </div>}
 
-    {status?.status === 'COMPLETE' && <Results result={status.result}/>}
+    <div ref={resultRef}>
+      {status?.status === 'COMPLETE' && <Results result={status.result}/>}
+    </div>
   </>;
 }

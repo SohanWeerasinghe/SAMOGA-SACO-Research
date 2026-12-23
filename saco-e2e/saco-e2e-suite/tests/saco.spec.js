@@ -187,7 +187,7 @@ test('22 own algorithm is uploaded and compared with the others',async({page})=>
  const script="const name='Uploaded';const settings=[{label:'two',n:2},{label:'fifty',n:50}];function schedule(p,tools,s){let best,f=Infinity;for(let i=0;i<s.n;i++){const x=tools.allowedVms.map(v=>v[tools.randomInt(v.length)]);const y=tools.evaluate(x);if(y<f){f=y;best=x;}}return best;}";
  await page.locator('input[type=file]').setInputFiles({name:'mine.js',mimeType:'text/javascript',buffer:Buffer.from(script)});
  await page.getByRole('button',{name:'Check script'}).click();await expect(page.getByText('Uploaded works.')).toBeVisible();
- await page.getByRole('button',{name:'Compare it'}).click();
+ await nav(page,'Fair comparison').click();
  await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
  await page.getByRole('checkbox',{name:/Balance load by VM size/}).check();
  await expect(page.getByRole('checkbox',{name:'Include your algorithm: Uploaded'})).toBeChecked();
@@ -225,8 +225,18 @@ test('25 own algorithm: an endless loop can be stopped',async({page})=>{
  await expect(page.getByText('Slow works.')).toBeVisible();
  await page.evaluate(()=>localStorage.setItem('saco.your-algorithm.v1',JSON.stringify({name:'Slow',script:'function schedule(){while(true){}}'})));
  await page.getByRole('button',{name:'Compare it'}).click();
- await page.getByRole('button',{name:'Start fair comparison'}).click();
+ await expect(page.getByText(/Slow: 0 of/)).toBeVisible();
  await page.getByRole('button',{name:'Stop',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('The script was stopped.');
  await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();
+});
+test('26 Compare it starts the comparison and shows the result',async({page})=>{
+ await open(page);await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await nav(page,'Your algorithm').click();await page.getByRole('button',{name:'Check script'}).click();
+ await page.getByRole('button',{name:'Compare it'}).click();
+ await expect(page.getByRole('heading',{name:'Fair comparison',level:1})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Result'})).toBeInViewport({timeout:80000});
+ await expect(page.getByRole('table',{name:'Test results'}).getByRole('cell',{name:'Longest task first',exact:true})).toBeVisible();
+ await nav(page,'Your algorithm').click();await nav(page,'Fair comparison').click();
+ await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
 });

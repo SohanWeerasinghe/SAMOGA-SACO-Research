@@ -31,7 +31,7 @@ Switch on Balance load by VM size to score schedules the way the Alibaba experim
 Round-Robin and Min-Min are shown for reference. They have no randomness and nothing to tune, so they are not part of the tests. Tuning uses the same workload as the test, only with different seeds, and the crossover rate is not tuned.
 
 ## Your own algorithm
-Open Your algorithm to write or upload a short JavaScript scheduler. Three examples are included. Click Check script to try it on the current workload, then Compare it to add it to the Fair comparison.
+Open Your algorithm to write or upload a short JavaScript scheduler. Three examples are included. Click Check script to try it on the current workload, then Compare it. That opens the Fair comparison page and starts a comparison with your algorithm included. The result appears there.
 
 The script has a function `schedule(problem, tools, setting)`, or a class `Scheduler` with a method `schedule(problem, tools)`, that returns one VM number for every task. The page lists what `problem` and `tools` contain.
 
