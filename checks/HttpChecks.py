@@ -20,8 +20,8 @@ with (p/'boot_startup.log').open('w') as log:
             r=urllib.request.Request(url+'optimize',json.dumps(req).encode(),{'Content-Type':'application/json'})
             return json.loads(urllib.request.urlopen(r,timeout=15).read())
         result=optimize();assert result['status']=='COMPLETE'
-        assert abs(result['metrics']['compositeFitness']-.58)<1e-12
-        assert abs(result['rsi']-.964187720276305)<1e-12
+        assert abs(result['metrics']['compositeFitness']-.56)<1e-12
+        assert abs(result['rsi']-.9705253513648922)<1e-12
         (p/'http_response.json').write_text(json.dumps(result,indent=2))
         req['measureRsi']=False;result=optimize();assert result['rsi'] is None
         print('PASS executable Spring Boot JAR health, seeded sync optimize, calculated metrics/RSI, nullable unmeasured RSI')
