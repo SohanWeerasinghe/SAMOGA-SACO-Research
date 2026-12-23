@@ -32,7 +32,7 @@ python checks/run_checks.py
 The checks compile source, exercise canonical evaluator/RSI, parser, Min-Min, legacy service, capacity-aware service, reservation invariants, Python metrics, seeded benchmark repeatability and HTTP integration. A JDK is required for compilation; it is also required to rebuild with Maven.
 
 ## Research experiments (SAMOGA)
-The thesis experiments run the SAMOGA jar directly, not through SACO. See `samoga_fixed_repaired/README.md` for the GA modes, the Alibaba 2018 workload model, the heterogeneous four-resource VM fleet with capacity constraints, and `scripts/run_inspection_fix_study.py`. The trace has no storage or bandwidth, so the Alibaba parser generates those task demands (log-normal draws by default, or values derived from RAM and CPU with `--resource-model proxy`). They are modelling assumptions, not trace measurements.
+The thesis experiments run the SAMOGA jar directly, not through SACO. See `samoga_fixed_repaired/README.md` for the GA modes, the Alibaba 2018 workload model, the heterogeneous four-resource VM fleet with capacity constraints, and `scripts/run_comparison.py`. The trace has no storage or bandwidth, so the Alibaba parser generates those task demands (log-normal draws by default, or values derived from RAM and CPU with `--resource-model proxy`). They are modelling assumptions, not trace measurements.
 
 Note: `backend/libs/samoga-framework-1.0.0.jar` is a copy of an earlier SAMOGA build. Rebuild and copy it (below) if SACO should use the current engine.
 

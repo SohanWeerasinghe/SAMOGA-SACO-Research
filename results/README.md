@@ -19,19 +19,19 @@ below with seeds 1 to 30. Lower fitness is better.
 
 So the 4% gap below comes from comparing default settings. It does not show that
 SHADE beats a well-tuned fixed GA. Details:
-[fair-comparison-2026-12-20/README.md](fair-comparison-2026-12-20/README.md).
+[equal-tuning/README.md](equal-tuning/README.md).
 
 ## Default-settings experiments (13 December 2026)
 
  Full write-up:
-[inspection-fix-2026-12-13/REPORT.md](inspection-fix-2026-12-13/REPORT.md).
+[default-settings/REPORT.md](default-settings/REPORT.md).
 
 **Setup:** 1,000 Alibaba batch tasks (sample seed 2026), 10 heterogeneous VMs
 with four-resource capacity enforced, population 20, exactly 10,000 objective
 evaluations per run, GA seeds 1 to 30, paired by seed. Lower fitness is better.
 
 **Default settings** (generated log-normal storage and bandwidth, folder
-`alibaba-1000tasks-30seeds-budget10000-heterogeneous-capacity-lognormal-storage-bw/`):
+`main/`):
 
 | Metric (mean of 30 seeds) | SHADE | Fixed GA | Fitness-adaptive GA |
 |---|---|---|---|
@@ -53,4 +53,4 @@ evaluations per run, GA seeds 1 to 30, paired by seed. Lower fitness is better.
 Each folder holds `experiment_config.json`, `results.csv` (one row per run),
 `aggregate.csv` (mean, std, median) and `paired_tests.csv` (paired t-test and
 Wilcoxon, Holm-corrected). Re-run with
-`samoga_fixed_repaired/scripts/run_inspection_fix_study.py` (see the main README).
+`samoga_fixed_repaired/scripts/run_comparison.py` (see the main README).

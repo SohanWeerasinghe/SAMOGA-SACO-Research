@@ -114,7 +114,7 @@ depends less on its settings, not that it beats a well-tuned fixed GA. Details i
 ## Reproducing the main experiments
 
 The dissertation's final results come from
-`samoga_fixed_repaired/scripts/run_inspection_fix_study.py`. It runs all three
+`samoga_fixed_repaired/scripts/run_comparison.py`. It runs all three
 GA modes on the same seeds, checks that every run used exactly the evaluation
 budget with zero capacity violations, and writes `results.csv`, `aggregate.csv`
 and `paired_tests.csv` (paired t-test and Wilcoxon signed-rank, Holm-corrected).
@@ -123,12 +123,12 @@ It refuses to overwrite an existing folder.
 ```bash
 cd samoga_fixed_repaired
 mvn clean package -DskipTests
-python3 scripts/run_inspection_fix_study.py --dataset /path/to/batch_task.csv \
+python3 scripts/run_comparison.py --dataset /path/to/batch_task.csv \
   --tasks 1000 --seeds 30 --budget 10000 --generations 650 \
   --vm-profile heterogeneous --output ../results/my-rerun
 ```
 
-Run `python3 scripts/run_inspection_fix_study.py --help` for all options
+Run `python3 scripts/run_comparison.py --help` for all options
 (including the fairness-aging ablation and `--resource-model`). The full study
 is 90 runs of 10,000 evaluations each and takes a few minutes on a laptop, plus one scan
 of the full trace on the first run.

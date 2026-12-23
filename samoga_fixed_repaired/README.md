@@ -86,7 +86,7 @@ java -cp target/samoga-framework-1.0.0.jar com.samoga.SamogaRunner \
   --task-cache output/alibaba-1000-cache.csv --output output/
 
 # 30-seed comparison of all three modes with paired tests
-python3 scripts/run_inspection_fix_study.py --tasks 1000 --seeds 30 \
+python3 scripts/run_comparison.py --tasks 1000 --seeds 30 \
   --budget 10000 --generations 650 --vm-profile heterogeneous \
   --output ../experiments/<new-folder>
 ```

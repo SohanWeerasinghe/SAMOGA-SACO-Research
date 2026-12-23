@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Alibaba 2018 comparison of SHADE, fixed and fitness-adaptive GA after the
-code-inspection fixes (per-offspring SHADE sampling, fairness-step fix, and
-optional four-resource capacity constraints with heterogeneous VMs).
+"""Alibaba 2018 comparison of SHADE, fixed and fitness-adaptive GA with
+per-offspring SHADE sampling, a fairness step that never worsens the best result, and
+optional four-resource capacity limits on mixed VM types.
 
 Every run uses the same evaluation budget with convergence stopping disabled,
 so all three algorithms get exactly --budget objective evaluations. The GA
 seed controls the run; the Alibaba sample seed controls which tasks are used.
 
-Example (sanity run):
-  python3 scripts/run_inspection_fix_study.py --tasks 100 --seeds 3 \
+Example (small test):
+  python3 scripts/run_comparison.py --tasks 100 --seeds 3 \
       --budget 2000 --generations 200 --vm-profile heterogeneous \
-      --output ../experiments/inspection-fix-2026-12-13/sanity-100tasks
+      --output ../experiments/small-test
 
 Writes results.csv, aggregate.csv and paired_tests.csv into --output and
 refuses to overwrite an existing folder.

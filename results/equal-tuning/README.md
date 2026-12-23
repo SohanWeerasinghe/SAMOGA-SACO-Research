@@ -41,7 +41,7 @@ ones until last, which makes its makespan long on this workload.
 ## Files
 
 * `results.csv`: every test run. The `role` column marks tuned, default and
-  other settings (`post-hoc sensitivity`, not used for choosing).
+  `other` settings, which were not used for choosing.
 * `paired_tests.csv`: paired t-test and Wilcoxon results.
 
 The tuned fixed GA can be re-run with `--algorithm fixed --mr 0.01`. The SHADE
