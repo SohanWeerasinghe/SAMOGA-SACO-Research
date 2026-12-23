@@ -17,7 +17,11 @@ It has two parts:
 * **SACO** (`saco_full_build_repaired/`): a control plane that uses SAMOGA as a
   library. A Spring Boot backend (REST API, capacity validator, execution
   simulation) and a React/Vite console for submitting workloads and inspecting
-  schedules.
+  schedules. With `capacityAware` on, SACO only lets a task use a VM that fits
+  it on all four resources (CPU cores, RAM, storage, bandwidth), and the
+  execution simulation checks that tasks running at the same time on a VM never
+  reserve more than its capacity on any of the four. The dissertation results
+  come from running SAMOGA directly, not through SACO.
 
 ## Repository layout
 
