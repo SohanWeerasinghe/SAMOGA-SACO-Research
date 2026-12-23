@@ -88,6 +88,42 @@ class SacoApiTest {
     }
 
     @Test
+    void jobResultNotFoundForUnknownId() throws Exception {
+        mvc.perform(get("/api/v1/jobs/does-not-exist/result"))
+           .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void failedJobReportsFailureInsteadOfStillRunning() throws Exception {
+        OptimizeRequest req = new OptimizeRequest();
+        TaskPayload t = new TaskPayload();
+        t.id = "t"; t.cpuRequest = 0.2; t.ramMb = 512; t.lengthMI = 1000;
+        VmPayload v = new VmPayload();
+        v.id = "v"; v.mips = 2000; v.ramMb = 8192;
+        req.tasks = List.of(t);
+        req.vms = List.of(v);
+        req.populationSize = 1;   // the engine needs at least 2, so the job fails
+        req.mode = "async";
+
+        String body = mvc.perform(post("/api/v1/optimize")
+               .contentType(MediaType.APPLICATION_JSON)
+               .content(mapper.writeValueAsString(req)))
+           .andExpect(status().isAccepted())
+           .andReturn().getResponse().getContentAsString();
+        String id = mapper.readTree(body).get("jobId").asText();
+
+        int code = 202;
+        for (int i = 0; i < 100 && code == 202; i++) {
+            Thread.sleep(50);
+            code = mvc.perform(get("/api/v1/jobs/" + id + "/result"))
+                      .andReturn().getResponse().getStatus();
+        }
+        mvc.perform(get("/api/v1/jobs/" + id + "/result"))
+           .andExpect(status().isInternalServerError())
+           .andExpect(jsonPath("$.status").value("FAILED"));
+    }
+
+    @Test
     void clusterStateReturnsSnapshot() throws Exception {
         mvc.perform(get("/api/v1/cluster/state"))
            .andExpect(status().isOk())

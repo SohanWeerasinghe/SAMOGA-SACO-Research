@@ -163,6 +163,14 @@ public class OptimizeController {
     /** GET /api/v1/jobs/{id}/result - get completed result */
     @GetMapping("/jobs/{id}/result")
     public ResponseEntity<?> jobResult(@PathVariable("id") String id) {
+        String state = orchestrationService.getStatus(id).status;
+        if ("NOT_FOUND".equals(state))
+            return ResponseEntity.notFound().build();
+        if ("FAILED".equals(state))
+            return ResponseEntity.internalServerError().body(Map.of(
+                "status", "FAILED",
+                "error", "Job " + id + " failed and has no result"
+            ));
         OptimizeResponse result = orchestrationService.getResult(id);
         if (result == null)
             return ResponseEntity.accepted().body(Map.of(

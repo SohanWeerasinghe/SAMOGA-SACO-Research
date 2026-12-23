@@ -219,54 +219,6 @@ public class SamogaOrchestrationService {
         return resp;
     }
 
-    // Simulation (replace with real engine)
-
-    private int[] simulateOptimization(int n, int m,
-            double[] taskMips, double[] taskLength, double[] vmMips,
-            String jobId, int maxGen) {
-
-        // Start with round-robin
-        int[] chrom = new int[n];
-        for (int i = 0; i < n; i++) chrom[i] = i % m;
-
-        // Simple greedy improvement simulation
-        double[] vmLoad = new double[m];
-        for (int i = 0; i < n; i++) vmLoad[chrom[i]] += taskLength[i] / vmMips[chrom[i]];
-
-        int reportInterval = Math.max(1, maxGen / 20);
-        for (int gen = 0; gen < maxGen; gen++) {
-            // Move heaviest task from most loaded to least loaded VM
-            int maxVm = 0, minVm = 0;
-            for (int v = 1; v < m; v++) {
-                if (vmLoad[v] > vmLoad[maxVm]) maxVm = v;
-                if (vmLoad[v] < vmLoad[minVm]) minVm = v;
-            }
-            // Find best task to move
-            double bestGain = 0; int bestTask = -1;
-            for (int t = 0; t < n; t++) {
-                if (chrom[t] == maxVm) {
-                    double gain = taskLength[t]/vmMips[maxVm] - taskLength[t]/vmMips[minVm];
-                    if (gain > bestGain) { bestGain = gain; bestTask = t; }
-                }
-            }
-            if (bestTask >= 0 && bestGain > 0) {
-                vmLoad[maxVm] -= taskLength[bestTask] / vmMips[maxVm];
-                chrom[bestTask] = minVm;
-                vmLoad[minVm]  += taskLength[bestTask] / vmMips[minVm];
-            }
-
-            double fitness = vmLoad[maxVm];  // approx
-            AtomicInteger counter = generationCounters.get(jobId);
-            if (counter != null) counter.set(gen);
-            bestFitnessTracker.put(jobId, fitness);
-
-            if (gen % reportInterval == 0) {
-                pushLiveUpdate(jobId, gen, fitness, 0.5 - gen * 0.001, 0.05);
-            }
-        }
-        return chrom;
-    }
-
     private OptimizeResponse.ObjectiveBreakdown computeMetrics(
             com.samoga.engine.MultiResourceObjective.ObjectiveBreakdown measured) {
         OptimizeResponse.ObjectiveBreakdown bd = new OptimizeResponse.ObjectiveBreakdown();
@@ -281,19 +233,6 @@ public class SamogaOrchestrationService {
     }
 
     // WebSocket push
-
-    private void pushLiveUpdate(String jobId, int gen, double fitness,
-                                 double cr, double mr) {
-        if (websocket == null) return;
-        LiveUpdate msg = new LiveUpdate();
-        msg.type        = "generation";
-        msg.jobId       = jobId;
-        msg.generation  = gen;
-        msg.bestFitness = fitness;
-        msg.currentCr   = cr;
-        msg.currentMr   = mr;
-        websocket.convertAndSend("/topic/jobs/" + jobId, msg);
-    }
 
     private void pushComplete(String jobId, OptimizeResponse resp) {
         if (websocket == null) return;
