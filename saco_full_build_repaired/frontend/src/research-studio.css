@@ -134,3 +134,83 @@
 .result-stack { display: grid; gap: 25px; }
 .result-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .repeat-conclusion { margin: 0 0 18px; font-size: 13px; line-height: 1.6; }
+
+/* Teaching mode */
+.lesson-settings { display: grid; grid-template-columns: 1fr 1.6fr .7fr .7fr; gap: 14px; margin-bottom: 18px; }
+.lesson-settings select, .lesson-speed select { width: 100%; padding: 11px; border: 1px solid #ccd6e4; border-radius: 8px; background: #fff; color: #1b2b45; font: inherit; font-size: 13px; }
+.lesson-speed { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: #52617a; font-size: 13px; }
+.lesson-speed select { width: auto; padding: 8px 10px; }
+.lesson-key { display: flex; flex-wrap: wrap; gap: 10px 20px; color: #2a3c55; font-size: 13px; }
+.lesson-key span { display: inline-flex; align-items: center; gap: 8px; }
+.lesson-steps { display: flex; gap: 6px; margin: 0 0 22px; padding: 0; list-style: none; }
+.lesson-steps li { flex: 1; }
+.lesson-steps button { width: 100%; padding: 6px 0; border: 0; border-top: 4px solid #dfe6f0; background: none; color: #65748a; font-size: 12px; }
+.lesson-steps button.is-done { border-color: #a9bbf3; }
+.lesson-steps button.is-current { border-color: #315de7; color: #2346b5; font-weight: 700; }
+.lesson-text { min-height: 172px; max-width: 760px; }
+.lesson-text h3 { margin: 6px 0 10px; font-size: 21px; }
+.lesson-text p { margin: 0 0 10px; color: #2a3c55; font-size: 15px; line-height: 1.6; }
+.lesson-controls { margin: 14px 0 24px; }
+.lesson-table { display: grid; gap: 5px; overflow-x: auto; }
+.lesson-row { display: grid; grid-template-columns: 170px max-content 70px; gap: 14px; align-items: center; padding: 3px 8px; border: 1px solid transparent; border-radius: 8px; }
+.lesson-row.is-highlighted { border-color: #a9bbf3; background: #f1f5ff; }
+.lesson-row.is-dropped { opacity: .5; }
+.lesson-row.is-child { margin-top: 12px; }
+.lesson-label { color: #2a3c55; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.lesson-note { color: #2a3c55; font-size: 13px; font-variant-numeric: tabular-nums; }
+.is-header .lesson-genes span, .is-header .lesson-note, .is-header .lesson-label { color: #65748a; font-size: 11px; text-align: center; }
+.is-header .lesson-note, .is-header .lesson-label { text-align: left; font-weight: 400; }
+.lesson-genes { display: flex; gap: 4px; }
+.lesson-genes > span { width: 32px; flex: none; }
+.lesson-gene { --vm: #257de0; display: grid; place-items: center; width: 32px; height: 28px; border-radius: 6px; border: 1px solid var(--vm); border-bottom-width: 4px; background: color-mix(in srgb, var(--vm) 14%, #fff); color: #17263a; font-size: 12px; font-style: normal; font-weight: 700; }
+.vm-1 { --vm: #f47230; } .vm-2 { --vm: #00b894; } .vm-3 { --vm: #f2a600; } .vm-4 { --vm: #ee7fac; }
+.vm-5 { --vm: #008a17; } .vm-6 { --vm: #6a4ce2; } .vm-7 { --vm: #ec4647; }
+.lesson-gene.is-unused { opacity: .25; }
+.lesson-gene.is-changed { outline: 3px solid #17263a; outline-offset: 1px; animation: lesson-change .7s .5s backwards; }
+.is-dealt .lesson-gene { animation: lesson-deal .35s calc(var(--t) * .18s + .3s) backwards; }
+.lesson-tag { margin-left: 4px; padding: 2px 7px; border-radius: 99px; background: #2346b5; color: #fff; font-size: 10px; font-style: normal; font-weight: 700; }
+.lesson-tag.is-b { background: #176a4d; }
+.lesson-tag.is-drawn { background: #e6ebf3; color: #52617a; }
+.lesson-view { min-height: 430px; animation: lesson-show .3s; }
+.lesson-rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.lesson-rates > div { display: grid; gap: 5px; padding: 18px; border: 1px solid #dfe6f0; border-radius: 10px; }
+.lesson-rates span, .lesson-rates small { color: #52617a; font-size: 12px; }
+.lesson-rates b { color: #17263a; font-size: 26px; }
+.lesson-memory .is-used { background: #e4ebff; color: #17263a; font-weight: 700; }
+.lesson-times { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 22px; }
+.lesson-times figure, .lesson-history { margin: 0; }
+.lesson-times figcaption, .lesson-history figcaption { margin-bottom: 10px; color: #2a3c55; font-size: 13px; }
+.lesson-time { display: grid; grid-template-columns: 16px 1fr 50px; gap: 10px; align-items: center; height: 24px; color: #2a3c55; font-size: 12px; font-variant-numeric: tabular-nums; }
+.lesson-time i { display: block; height: 14px; border-radius: 0 4px 4px 0; background: #8ea6ee; transform-origin: left; animation: lesson-grow .6s; }
+.lesson-time i.is-longest { background: #2346b5; }
+.lesson-history { margin-top: 24px; max-width: 680px; }
+.lesson-history svg { width: 100%; height: auto; overflow: visible; }
+.lesson-history line { stroke: #dfe6f0; }
+.lesson-history polyline { fill: none; stroke: #2346b5; stroke-width: 2; stroke-linejoin: round; }
+.lesson-history circle { fill: #2346b5; stroke: #fff; stroke-width: 2; }
+.lesson-history text { fill: #52617a; font-size: 11px; }
+tr.is-highlighted td { background: #f1f5ff; }
+@keyframes lesson-show { from { opacity: 0; } }
+@keyframes lesson-deal { from { opacity: 0; transform: translateY(-26px); } }
+@keyframes lesson-change { from { opacity: 0; transform: rotateX(90deg); } }
+@keyframes lesson-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .lesson-view, .lesson-gene, .lesson-time i { animation: none !important; }
+}
+@media (max-width: 900px) {
+  .lesson-settings, .lesson-times { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .lesson-settings, .lesson-times { grid-template-columns: 1fr; }
+  .lesson-row { grid-template-columns: 130px max-content 60px; }
+}
+
+/* The menu scrolls when it is longer than the window */
+@media (min-width: 851px) {
+  .sidebar { padding-top: 20px; }
+  .sidebar .brand { margin-bottom: 18px; }
+  .sidebar nav { flex: 1 1 auto; min-height: 0; align-content: start; gap: 2px; overflow: hidden auto; scrollbar-width: thin; }
+  .sidebar .nav-item { padding: 9px 14px; }
+  .sidebar .brand, .sidebar .nav-label, .sidebar .sidebar-bottom { flex-shrink: 0; }
+  .sidebar .sidebar-bottom { padding-top: 10px; }
+}

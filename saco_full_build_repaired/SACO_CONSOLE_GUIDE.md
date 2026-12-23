@@ -66,6 +66,13 @@ Anyone with this app can open the file in Repeat an experiment and click Run it 
 * Running times are not compared. A run without a random seed cannot be saved.
 * The tasks are in the file. If they come from a public trace, check the terms of the trace before you share it.
 
+## Teaching mode
+Teaching mode shows one generation of the genetic algorithm in small steps: the population, the parents, crossover, mutation, the score and what the algorithm learns. Click Next step, or Play to let it run. Next generation continues the same run, up to generation 30.
+
+* Choose SHADE, Fixed GA or Fitness-adaptive GA to see how each one sets its rates.
+* The small example has 12 tasks and 4 VMs. A workload from the Experiment builder works too, with at most 24 tasks and 8 VMs.
+* The steps come from a real run. The backend repeats the run with the same random numbers and checks every schedule against the SAMOGA engine before it shows the lesson.
+
 ## Your own algorithm
 Open Your algorithm to write or upload a short JavaScript scheduler. Three examples are included. Click Check script to try it on the current workload, then Compare it. That opens the Fair comparison page and starts a comparison with your algorithm included. The result appears there.
 

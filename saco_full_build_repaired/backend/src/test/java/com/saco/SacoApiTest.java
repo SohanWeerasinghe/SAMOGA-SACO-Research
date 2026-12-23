@@ -32,6 +32,17 @@ class SacoApiTest {
     }
 
     @Test
+    void lessonWithATaskThatFitsNowhereIsExplained() throws Exception {
+        mvc.perform(post("/api/v1/lessons").contentType(MediaType.APPLICATION_JSON).content("""
+                {"generation": 1, "workload": {"seed": 1, "populationSize": 10, "capacityAware": true,
+                 "tasks": [{"id": "big", "cpuCores": 99, "ramMb": 1, "storageMb": 1, "bandwidthMbps": 1, "lengthMI": 1000}],
+                 "vms": [{"id": "vm", "mips": 1000, "cpuCores": 2, "ramMb": 1024, "storageMb": 1024, "bandwidthMbps": 10}]}}
+                """))
+           .andExpect(status().isBadRequest())
+           .andExpect(content().string(containsString("no VM meets")));
+    }
+
+    @Test
     void healthEndpointReturnsUp() throws Exception {
         mvc.perform(get("/api/v1/health"))
            .andExpect(status().isOk())

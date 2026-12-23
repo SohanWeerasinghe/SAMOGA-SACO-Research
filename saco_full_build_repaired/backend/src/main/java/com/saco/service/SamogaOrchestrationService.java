@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 
 /**
  * SACO Orchestration Service
@@ -118,6 +119,12 @@ public class SamogaOrchestrationService {
 
     /** The evaluator for one workload, with the requested objective weights. */
     static com.samoga.engine.MultiResourceObjective buildObjective(OptimizeRequest req) {
+        return buildObjective(req, com.samoga.engine.MultiResourceObjective::new);
+    }
+
+    /** As above, for an evaluator created by the caller from the task and VM counts. */
+    static com.samoga.engine.MultiResourceObjective buildObjective(OptimizeRequest req,
+            BiFunction<Integer, Integer, com.samoga.engine.MultiResourceObjective> create) {
         int n = req.tasks.size();
         int m = req.vms.size();
 
@@ -151,7 +158,7 @@ public class SamogaOrchestrationService {
         }
 
         com.samoga.engine.MultiResourceObjective objective =
-            new com.samoga.engine.MultiResourceObjective(n, m)
+            create.apply(n, m)
                 .setTaskMips(taskMips).setTaskRamMb(taskRamMb)
                 .setTaskStorageMb(taskStorageMb).setTaskBwMbps(taskBwMbps)
                 .setTaskLength(taskLength)

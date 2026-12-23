@@ -38,6 +38,7 @@ Tests: `cd backend && mvn test`.
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET  | /api/v1/health | Health check |
+| POST | /api/v1/lessons | Every step of one generation, for the teaching mode |
 | GET  | /api/v1/environment | Version of the algorithms and kind of computer, recorded in experiment files |
 | POST | /api/v1/optimize | Submit a job (sync or async) |
 | GET  | /api/v1/jobs/{id} | Job status |

@@ -8,9 +8,9 @@ test('01 overview and backend connectivity',async({page,request})=>{
  await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all twelve navigation destinations',async({page})=>{
+test('02 all thirteen navigation destinations',async({page})=>{
  await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Repeat an experiment','Overview']){
+ for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Repeat an experiment','Teaching mode','Overview']){
   await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
    if(label!=='Overview')throw new Error('Missing heading: '+label);
    await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
@@ -438,4 +438,56 @@ test('38 differences and unsuitable files are explained',async({page,browser})=>
   [{...file,request:{...file.request,tasks:[{...file.request.tasks[0],cpuCores:999}]}},'The workload in this file is not valid']]){
   await openFile(page,content);await expect(alert).toContainText(message);await expect(page.getByRole('button',{name:'Run it again'})).toBeDisabled();
  }
+});
+
+const lesson=page=>page.getByRole('region',{name:'Lesson'});
+const nextStep=page=>page.getByRole('button',{name:'Next step'}).click();
+const letters=row=>row.locator('.lesson-gene').allTextContents();
+async function teach(page){await open(page);await nav(page,'Teaching mode').click();await expect(lesson(page).getByRole('heading',{name:'Start with a population'})).toBeVisible();}
+
+test('39 teaching mode explains one generation of every algorithm',async({page})=>{
+ await teach(page);
+ const learning={SHADE:/The result is written into slot 1/,FIXED:/learns nothing/,FITNESS_ADAPTIVE:/remembers nothing/};
+ for(const [algorithm,text] of Object.entries(learning)){
+  await page.getByRole('combobox',{name:'Algorithm'}).selectOption(algorithm);
+  const view=lesson(page);await expect(view.getByText('Generation 1, step 1 of 11')).toBeVisible();
+  await expect(view.locator('.lesson-row:not(.is-header)')).toHaveCount(10);
+  for(const title of ['Keep the best','Choose two parents','Set the crossover and mutation rate','Crossover: mix the parents']){await nextStep(page);await expect(view.getByRole('heading',{name:title})).toBeVisible();}
+  const [,first,second,child]=await view.locator('.lesson-row').all();
+  const [a,b,mixed]=[await letters(first),await letters(second),await letters(child)];
+  mixed.forEach((vm,t)=>expect([a[t],b[t]]).toContain(vm));
+  await nextStep(page);await expect(view.getByText(/moves from [A-D] to [A-D]/)).toBeVisible();
+  await nextStep(page);const parts=await view.getByRole('table',{name:'Fitness'}).locator('tbody tr td:last-child').allTextContents();
+  expect(Math.abs(parts.slice(0,5).reduce((sum,v)=>sum+Number(v),0)-Number(parts[5]))).toBeLessThan(0.0004);
+  await nextStep(page);await expect(view.getByText('the child gets the place')).toBeVisible();
+  await nextStep(page);await expect(view.getByRole('table',{name:'Children'}).locator('tbody tr')).toHaveCount(9);
+  await nextStep(page);await expect(view.getByText(text)).toBeVisible();
+  await nextStep(page);await expect(view.getByRole('heading',{name:'The next generation'})).toBeVisible();
+ }
+ await page.getByRole('button',{name:'Next generation',exact:true}).click();
+ await expect(lesson(page).getByText('Generation 2, step 1 of 11')).toBeVisible();
+ await page.getByText('About this lesson').click();await expect(page.getByText(/All 28 schedules.*are the same/)).toBeVisible();
+});
+test('40 teaching mode plays, pauses and follows another child',async({page})=>{
+ await teach(page);await page.getByRole('combobox',{name:'Speed'}).selectOption('5');
+ await page.getByRole('button',{name:'Play',exact:true}).click();
+ await expect(lesson(page).getByRole('heading',{name:'Keep the best'})).toBeVisible({timeout:8000});
+ await page.getByRole('button',{name:'Pause'}).click();await page.waitForTimeout(5500);
+ await expect(lesson(page).getByRole('heading',{name:'Keep the best'})).toBeVisible();
+ await page.getByRole('button',{name:/^Step 9:/}).click();
+ const other=page.getByRole('button',{name:/^Follow child/}).last();const number=(await other.getAttribute('aria-label')).match(/\d+/)[0];
+ await other.click();await expect(page.getByText(`We follow child ${number} of 9.`)).toBeVisible();
+ await page.getByRole('button',{name:'Back'}).click();await expect(lesson(page).getByRole('heading',{name:'Keep the best'})).toBeVisible();
+});
+test('41 teaching mode uses the workload of the builder and explains a problem',async({page})=>{
+ await teach(page);await page.getByRole('combobox',{name:'Workload'}).selectOption('own');
+ await expect(lesson(page).locator('.lesson-row').nth(1).locator('.lesson-gene')).toHaveCount(2);
+ await expect(page.locator('.lesson-key')).toContainText('vm1');
+ await builder(page);await page.getByRole('button',{name:'Show'}).click();
+ const editor=page.getByLabel('Experiment JSON');const request=JSON.parse(await editor.inputValue());
+ request.tasks[0].cpuCores=99;await editor.fill(JSON.stringify(request));await page.getByRole('button',{name:'Apply JSON'}).click();
+ await nav(page,'Teaching mode').click();await page.getByRole('combobox',{name:'Workload'}).selectOption('own');
+ await expect(page.getByRole('alert')).toContainText('no VM meets');
+ await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await nav(page,'Teaching mode').click();await expect(page.getByRole('option',{name:/too large/})).toHaveAttribute('disabled','');
 });

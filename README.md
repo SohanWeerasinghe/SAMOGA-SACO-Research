@@ -26,8 +26,9 @@ It has two parts:
   added to that comparison. The Trace import page turns the public Alibaba 2018,
   Google 2011 and Azure 2020 traces into workloads. The Sensitivity view shows how
   much each result moves when the settings change. Every experiment can be saved
-  as a file that others can run again to check the numbers. The dissertation
-  results come from running SAMOGA directly, not through SACO.
+  as a file that others can run again to check the numbers. Teaching mode
+  explains one generation step by step. The dissertation results come from
+  running SAMOGA directly, not through SACO.
 
 ## Repository layout
 
