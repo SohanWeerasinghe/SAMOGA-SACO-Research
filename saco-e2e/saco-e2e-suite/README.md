@@ -17,9 +17,9 @@ For screenshots/traces of failures: `npx playwright show-report`. Results are wr
 
 ## Scope
 
-46 browser tests covering the start page, navigation, experiment setup, API error messages, job
+50 browser tests covering the start page, navigation, experiment setup, API error messages, job
 submission, the result page and its seven charts, SVG export, workload CSV
-import, trace import with made-up rows, repeating experiment files, the teaching mode, the weight sliders, browser storage, a one-seed run of all three algorithms, mobile layout,
+import, trace import with made-up rows, repeating experiment files, the teaching mode, the weight sliders, light and dark mode, browser storage, a one-seed run of all three algorithms, mobile layout,
 keyboard landmarks and endpoint availability.
 
 The tests start real optimiser jobs and save test data in the browser's local

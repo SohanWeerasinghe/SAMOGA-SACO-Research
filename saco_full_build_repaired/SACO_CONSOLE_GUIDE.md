@@ -24,6 +24,8 @@ The app opens on Start here. An example workload with 50 tasks and 10 VMs is alr
 
 The line at the top shows which workload is loaded. Every page uses that workload and the settings from Run an experiment.
 
+The button at the top right switches between light and dark mode. The app follows the setting of your computer until you use it, and then remembers your choice in this browser. Charts you download with Export SVG always have a white background.
+
 ## One run
 Click Run it now on Start here, or choose the algorithm and settings in Run an experiment and click Run. Latest result then shows the schedule and its scores.
 

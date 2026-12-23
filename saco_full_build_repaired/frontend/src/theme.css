@@ -1,0 +1,29 @@
+/* The colors of the app. Light is the default, theme.js sets data-theme="dark" on the page. */
+:root {
+  color-scheme: light;
+  --page: #f5f7fb; --card: #fff; --soft: #f6f8fc; --hover: #f4f7ff; --selected: #eaf0ff; --track: #eaeff7;
+  --line: #e2e8f0; --line-soft: #edf1f6; --line-strong: #d3dce9;
+  --ink: #17263a; --text: #2a3c55; --muted: #52617a; --placeholder: #6b7a90;
+  --accent: #315de7; --accent-hover: #244dcc; --accent-text: #2450cf; --accent-line: #a9bbf3;
+  --bar: #325de6; --bar-soft: #8ea6ee; --bar-strong: #2346b5; --bar-shown: #14285f;
+  --good: #ecf9f3; --good-line: #b9e9d2; --good-text: #176a4d;
+  --warn: #fff8e9; --warn-line: #f0dcae; --warn-text: #875a18;
+  --bad: #fff1f1; --bad-line: #f1c2ca; --bad-text: #a12336;
+  --tip: #17263a; --tip-text: #fff;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page: #0e1420; --card: #172030; --soft: #1c2739; --hover: #202c41; --selected: #22355e; --track: #283449;
+  --line: #2b384d; --line-soft: #253145; --line-strong: #41506a;
+  --ink: #e8eef7; --text: #cdd7e5; --muted: #a5b3c7; --placeholder: #8b9ab1;
+  --accent: #3f68ea; --accent-hover: #355cd8; --accent-text: #a3b9ff; --accent-line: #6681cf;
+  --bar: #5f84f5; --bar-soft: #5670bd; --bar-strong: #b3c5ff; --bar-shown: #e3eaff;
+  --good: #14352b; --good-line: #2a5e4b; --good-text: #83dfba;
+  --warn: #3a2e16; --warn-line: #6b5528; --warn-text: #f0c97c;
+  --bad: #42202a; --bad-line: #7d3b48; --bad-text: #ffafb9;
+  --tip: #e8eef7; --tip-text: #17263a;
+
+  /* The charts to download. Without these they use the light colors written next to them. */
+  --chart-paper: #172030; --chart-ink: #cdd7e5; --chart-note: #a5b3c7; --chart-line: #41506a;
+  --chart-axis: #7788a2; --chart-track: #283449; --chart-box: #22355e;
+}

@@ -564,3 +564,46 @@ test('46 one run of each algorithm, and saved runs are compared',async({page})=>
  for(const box of await boxes.all())await box.uncheck();await boxes.nth(0).check();await boxes.nth(1).check();
  await page.getByRole('button',{name:'Compare selected (2)'}).click();await expect(page.getByText(/These runs used different workloads, seeds or settings/)).toBeVisible();await expect(table.locator('tbody tr')).toHaveCount(2);
 });
+
+const themeOf=page=>page.evaluate(()=>document.documentElement.dataset.theme);
+/** Texts on the page with less than 4.5:1 contrast to the color behind them. */
+const hardToRead=page=>page.evaluate(()=>{
+ const canvas=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+ const rgba=color=>{canvas.clearRect(0,0,1,1);canvas.fillStyle=color;canvas.fillRect(0,0,1,1);return [...canvas.getImageData(0,0,1,1).data];};
+ const light=c=>{const [r,g,b]=c.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
+ const behind=e=>{for(;e;e=e.parentElement){const c=rgba(getComputedStyle(e).backgroundColor);if(c[3]>225)return c;}return [255,255,255];};
+ return [...document.querySelectorAll('.studio *')].filter(e=>e.getClientRects().length&&!e.closest('svg,:disabled,.studio-skip')&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())).flatMap(e=>{
+  const a=light(rgba(getComputedStyle(e).color)),b=light(behind(e)),contrast=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  return contrast<4.5?[`${e.textContent.trim().slice(0,40)} ${contrast.toFixed(1)}`]:[];
+ });
+});
+test('47 light and dark mode follow the computer until someone chooses',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'});await open(page);expect(await themeOf(page)).toBe('dark');
+ await page.emulateMedia({colorScheme:'light'});await expect(page.getByRole('button',{name:'Dark mode'})).toBeVisible();expect(await themeOf(page)).toBe('light');
+ await page.getByRole('button',{name:'Dark mode'}).click();expect(await themeOf(page)).toBe('dark');
+ await page.reload();await expect(page.getByRole('button',{name:'Light mode'})).toBeVisible();expect(await themeOf(page)).toBe('dark');
+ await page.emulateMedia({colorScheme:'dark'});await page.getByRole('button',{name:'Light mode'}).click();await page.reload();
+ await expect(page.getByRole('button',{name:'Dark mode'})).toBeVisible();expect(await themeOf(page)).toBe('light');
+ await page.setViewportSize({width:390,height:844});await expect(page.getByRole('button',{name:'Dark mode'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+for(const mode of ['light','dark'])test(`48 every page is readable in ${mode} mode`,async({page})=>{
+ await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});await open(page);
+ const check=async where=>{await page.mouse.move(0,0);await page.waitForTimeout(250);expect(await hardToRead(page),where).toEqual([]);};
+ await check('Start here');await page.getByRole('button',{name:'Run it now'}).click();await expect(page.getByRole('heading',{name:'What each VM does over time'})).toBeVisible({timeout:30000});
+ const pages=await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents();expect(pages).toHaveLength(12);
+ for(const name of pages){await nav(page,name).click();await check(name);}
+ await nav(page,'Teaching mode').click();const next=page.getByRole('button',{name:'Next step'});await expect(next).toBeVisible();
+ for(let i=0;i<10;i++){await next.click();await check(`lesson step ${i+2}`);}
+ // An impossible task shows the warnings and the error message.
+ await builder(page);await page.locator('.edit-table').first().locator('tbody tr').first().locator('input').nth(1).fill('99');
+ await page.getByRole('button',{name:'Run',exact:true}).click();await expect(page.getByRole('alert').last()).toBeVisible();await check('error');
+ await nav(page,'Workload').click();await check('workload warning');
+});
+test('49 a chart is downloaded in light colors in dark mode too',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'});await open(page);await page.getByRole('button',{name:'Run it now'}).click();
+ await page.getByText('More charts to look at or download').click({timeout:30000});
+ await expect(page.locator('#saco-gantt rect').first()).toHaveCSS('fill','rgb(23, 32, 48)');
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export SVG'}).first().click();
+ const svg=require('fs').readFileSync(await (await download).path(),'utf8');expect(svg).not.toContain('var(');expect(svg).toContain('fill="#ffffff"');
+});

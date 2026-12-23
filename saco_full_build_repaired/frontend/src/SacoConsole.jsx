@@ -11,11 +11,13 @@ import SavedRuns from './SavedRuns.jsx';
 import SensitivityView from './SensitivityView.jsx';
 import StartPage from './StartPage.jsx';
 import TeachingMode from './TeachingMode.jsx';
+import {useTheme} from './theme.js';
 import TraceImport from './TraceImport.jsx';
 import {Icon} from './ui.jsx';
 import WeightSliders from './WeightSliders.jsx';
 import WorkloadManager, {validateWorkload} from './WorkloadManager.jsx';
 import YourAlgorithm from './YourAlgorithm.jsx';
+import './theme.css';
 import './research-studio.css';
 import './saco-premium-ui.css';
 
@@ -52,6 +54,7 @@ function download(content, filename) {
 }
 
 export default function SacoConsole() {
+  const [theme, setTheme] = useTheme();
   const [page, setPage] = useState('start');
   const [kind, setKind] = useState('fair');
   const [startComparison, setStartComparison] = useState(false);
@@ -376,6 +379,9 @@ export default function SacoConsole() {
           {(locked || result) && <button className={`status-pill ${locked ? 'running' : 'complete'}`}
             onClick={() => batchRunning ? (setKind('once'), open('compare')) : open('results')}>
             <span className="live-dot"/>{locked ? 'Running' : 'Result ready'}</button>}
+          <button className="theme-switch" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17}/>
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
         </div>
       </header>
 
