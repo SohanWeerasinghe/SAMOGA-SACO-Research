@@ -20,8 +20,10 @@ It has two parts:
   schedules. With `capacityAware` on, SACO only lets a task use a VM that fits
   it on all four resources (CPU cores, RAM, storage, bandwidth), and the
   execution simulation checks that tasks running at the same time on a VM never
-  reserve more than its capacity on any of the four. The dissertation results
-  come from running SAMOGA directly, not through SACO.
+  reserve more than its capacity on any of the four. The console's Fair comparison
+  page tunes the three GA modes equally, tests them on the same seeds and runs
+  significance tests. The dissertation results come from running SAMOGA
+  directly, not through SACO.
 
 ## Repository layout
 
@@ -184,10 +186,12 @@ These are design choices, not measurements, and are stated in the dissertation:
   0.15 storage load CV + 0.15 bandwidth load CV + 0.10 (1 - Jain fairness).
 * Independent tasks only: DAG dependencies and arrival times in the trace are not
   part of the GA objective.
-* SACO's `libs/samoga-framework-1.0.0.jar` is an earlier SAMOGA build. The
-  research results use the current `samoga_fixed_repaired/` source directly. To
-  make SACO use it, rebuild SAMOGA and copy its jar into
-  `saco_full_build_repaired/backend/libs/` before building the backend.
+* SACO's `libs/samoga-framework-1.0.0.jar` is built from the current
+  `samoga_fixed_repaired/` source. After changing SAMOGA, rebuild it and copy its
+  jar into `saco_full_build_repaired/backend/libs/` before building the backend.
+* SACO balances the raw RAM, storage and bandwidth load of each VM. The Alibaba
+  experiments divide that load by the VM's capacity, so fitness values from the
+  console and from `results/` are not directly comparable.
 
 ## Dataset terms
 

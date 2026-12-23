@@ -95,7 +95,7 @@ public class OptimizeController {
      * Validate research settings before starting a synchronous or asynchronous job.
      * Prevents invalid experiments from reaching the SAMOGA engine.
      */
-    private String validateResearchRequest(OptimizeRequest req) {
+    static String validateResearchRequest(OptimizeRequest req) {
         if (req.maxGenerations <= 0)
             return "maxGenerations must be positive";
 

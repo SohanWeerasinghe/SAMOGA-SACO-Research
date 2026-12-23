@@ -2,7 +2,7 @@ package com.saco.execution;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
 import java.util.Map;
-@RestControllerAdvice(assignableTypes=com.saco.controller.OptimizeController.class)
+@RestControllerAdvice(assignableTypes={com.saco.controller.OptimizeController.class,com.saco.controller.ComparisonController.class})
 public class CapacityErrors {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<?> invalid(IllegalArgumentException error) {

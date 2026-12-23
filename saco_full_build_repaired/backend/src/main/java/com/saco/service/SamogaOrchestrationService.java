@@ -110,9 +110,14 @@ public class SamogaOrchestrationService {
 
     // Core optimization logic
 
-    private OptimizeResponse runOptimization(String jobId, OptimizeRequest req) {
-        long startMs = System.currentTimeMillis();
+    /** Task length used by the evaluator; missing lengths count as 1000 MI. */
+    static long lengthOf(TaskPayload t) { return t.lengthMI > 0 ? t.lengthMI : 1000L; }
 
+    /** VM speed used by the evaluator; missing speeds count as 2000 MIPS. */
+    static double mipsOf(VmPayload v) { return v.mips > 0 ? v.mips : 2000.0; }
+
+    /** The evaluator for one workload, with the requested objective weights. */
+    static com.samoga.engine.MultiResourceObjective buildObjective(OptimizeRequest req) {
         int n = req.tasks.size();
         int m = req.vms.size();
 
@@ -129,7 +134,7 @@ public class SamogaOrchestrationService {
             taskRamMb[i]   = t.ramMb   > 0 ? t.ramMb   : 512.0;
             taskStorageMb[i] = t.storageMb > 0 ? t.storageMb : 1024.0;
             taskBwMbps[i]  = t.bandwidthMbps > 0 ? t.bandwidthMbps : 100.0;
-            taskLength[i]  = t.lengthMI > 0 ? t.lengthMI : 1000L;
+            taskLength[i]  = lengthOf(t);
         }
 
         double[] vmMips      = new double[m];
@@ -139,13 +144,12 @@ public class SamogaOrchestrationService {
 
         for (int j = 0; j < m; j++) {
             VmPayload v  = req.vms.get(j);
-            vmMips[j]    = v.mips      > 0 ? v.mips      : 2000.0;
+            vmMips[j]    = mipsOf(v);
             vmRamMb[j]   = v.ramMb     > 0 ? v.ramMb     : 32768.0;
             vmStorageMb[j] = v.storageMb > 0 ? v.storageMb : 1000000.0;
             vmBwMbps[j]  = v.bandwidthMbps > 0 ? v.bandwidthMbps : 10000.0;
         }
 
-        // Optimize with the shared SAMOGA engine and evaluator.
         com.samoga.engine.MultiResourceObjective objective =
             new com.samoga.engine.MultiResourceObjective(n, m)
                 .setTaskMips(taskMips).setTaskRamMb(taskRamMb)
@@ -164,6 +168,17 @@ public class SamogaOrchestrationService {
                 req.weights.fairness
             );
         }
+        return objective;
+    }
+
+    private OptimizeResponse runOptimization(String jobId, OptimizeRequest req) {
+        long startMs = System.currentTimeMillis();
+
+        int n = req.tasks.size();
+        int m = req.vms.size();
+
+        // Optimize with the shared SAMOGA engine and evaluator.
+        com.samoga.engine.MultiResourceObjective objective = buildObjective(req);
 
         com.samoga.engine.SamogaEngine.Config config =
             new com.samoga.engine.SamogaEngine.Config();

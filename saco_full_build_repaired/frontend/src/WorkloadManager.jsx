@@ -64,7 +64,7 @@ function parseCSV(text) {
   return rows;
 }
 
-function parseWorkloadCSV(text, kind) {
+export function parseWorkloadCSV(text, kind) {
   const rows = parseCSV(text);
   if (rows.length < 2) throw new Error('CSV needs headers and data rows.');
 

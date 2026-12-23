@@ -55,6 +55,13 @@
             <systemPath>${project.basedir}/libs/samoga-framework-1.0.0.jar</systemPath>
         </dependency>
 
+        <!-- Significance tests for the fair comparison -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-math3</artifactId>
+            <version>3.6.1</version>
+        </dependency>
+
         <!-- Prometheus metrics -->
         <dependency>
             <groupId>io.micrometer</groupId>

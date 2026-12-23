@@ -19,6 +19,15 @@ Second check: change t0.cpuCores from .3 to 3. Both VMs have 2 cores, so submiss
 
 Other interfaces remain at http://localhost:8080/capacity.html and /assignment-import.html and /capacity-optimize.html.
 
+## Fair comparison
+Open Fair comparison and click Load example workload (50 tasks, 10 VMs), or use your own workload. Then click Start fair comparison.
+
+1. Tuning: 6 settings for each algorithm, all on the same tuning seeds (from 101). The setting with the lowest mean fitness is chosen. These are the same settings as in `scripts/run_tuned_comparison.py`.
+2. Test: the chosen settings run on separate test seeds (from 1), the same for every algorithm. Every run uses exactly the same number of evaluations.
+3. Statistics: paired t-test and Wilcoxon signed-rank test for each pair, Holm-corrected. A difference counts as clear only when both are below 0.05.
+
+Round-Robin and Min-Min are shown for reference. They have no randomness and nothing to tune, so they are not part of the tests. Tuning uses the same workload as the test, only with different seeds, and the crossover rate is not tuned.
+
 ## All checks
 In another terminal:
 ```bash
@@ -34,7 +43,7 @@ The checks compile source, exercise canonical evaluator/RSI, parser, Min-Min, le
 ## Research experiments (SAMOGA)
 The thesis experiments run the SAMOGA jar directly, not through SACO. See `samoga_fixed_repaired/README.md` for the GA modes, the Alibaba 2018 workload model, the heterogeneous four-resource VM fleet with capacity constraints, and `scripts/run_comparison.py`. The trace has no storage or bandwidth, so the Alibaba parser generates those task demands (log-normal draws by default, or values derived from RAM and CPU with `--resource-model proxy`). They are modelling assumptions, not trace measurements.
 
-Note: `backend/libs/samoga-framework-1.0.0.jar` is a copy of an earlier SAMOGA build. Rebuild and copy it (below) if SACO should use the current engine.
+Note: `backend/libs/samoga-framework-1.0.0.jar` is built from the current SAMOGA source. Rebuild and copy it (below) after changing SAMOGA.
 
 ## Rebuild after later source changes
 Build SAMOGA, copy its JAR to SACO, then build SACO:

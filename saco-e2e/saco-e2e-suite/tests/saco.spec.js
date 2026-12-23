@@ -8,9 +8,9 @@ test('01 overview and backend connectivity',async({page,request})=>{
  await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all seven navigation destinations',async({page})=>{
+test('02 all eight navigation destinations',async({page})=>{
  await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Multi-seed experiments','Overview']){
+ for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Multi-seed experiments','Fair comparison','Overview']){
   await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
    if(label!=='Overview')throw new Error('Missing heading: '+label);
    await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
@@ -140,4 +140,28 @@ test('18 no uncaught browser exceptions during navigation',async({page})=>{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await open(page);for(const label of ['Experiment builder','Workload manager','Multi-seed experiments','Experiment history','Overview'])await nav(page,label).click();
  expect(errors).toEqual([]);
+});
+test('19 fair comparison tunes, tests and reports a verdict',async({page})=>{
+ await open(page);await nav(page,'Fair comparison').click();
+ await page.getByRole('button',{name:'Load example workload'}).click();
+ await expect(page.getByText('50 tasks · 10 VMs')).toBeVisible();
+ await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
+ await expect(page.getByText('54 runs')).toBeVisible();
+ await page.getByRole('button',{name:'Start fair comparison'}).click();
+ await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+ const results=page.getByRole('table',{name:'Test results'});
+ for(const name of ['SHADE','Fixed GA','Fitness-adaptive GA','Round-Robin','Min-Min'])await expect(results.getByRole('cell',{name,exact:true})).toBeVisible();
+ await expect(page.getByRole('table',{name:'Significance tests'}).locator('tbody tr')).toHaveCount(3);
+ await page.getByText('Tuning details').click();await expect(page.getByRole('table',{name:'Tuning'}).locator('tbody tr')).toHaveCount(18);
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV'}).click();expect((await download).suggestedFilename()).toBe('saco-fair-comparison.csv');
+ await page.reload();await nav(page,'Fair comparison').click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
+});
+test('20 fair comparison can be stopped',async({page})=>{
+ await open(page);await nav(page,'Fair comparison').click();
+ await page.getByRole('button',{name:'Load example workload'}).click();
+ await page.getByLabel(/Tuning seeds/).fill('30');await page.getByLabel(/Test seeds/).fill('60');
+ await page.getByRole('button',{name:'Start fair comparison'}).click();
+ await page.getByRole('button',{name:'Stop'}).click();
+ await expect(page.getByText('The comparison was stopped.')).toBeVisible({timeout:15000});
+ await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();
 });
