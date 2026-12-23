@@ -1,5 +1,6 @@
 package com.saco.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.saco.model.Models.OptimizeRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,14 @@ public class ComparisonModels {
         public int  testSeeds = 30;
         /** Optional: the user's own algorithm, already run on the same seeds. */
         public CustomAlgorithm custom;
+        /** Optional: prices of the VMs, to report cost and to give it a weight. */
+        public CostModel cost;
+    }
+
+    public static class CostModel {
+        /** Share of cost in the fitness, 0 to 1. The workload weights share the rest. */
+        public double weight;
+        public double[] pricesPerHour;  // dollars, one per VM
     }
 
     /** Schedules made by the user's script. They are scored again here. */
@@ -85,18 +94,26 @@ public class ComparisonModels {
         public List<Run> runs = new ArrayList<>();
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class Run {
         public long seed;
         public double fitness;
         public double makespan;
+        // Only with prices
+        public Double cost;             // dollars
+        /** Makespan, RAM, storage and bandwidth balance, fairness and cost, before weighting. */
+        public double[] parts;
     }
 
     /** A simple rule with no randomness and nothing to tune. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class BaselineResult {
         public String algorithm;
         public String name;
         public double fitness;
         public double makespan;
+        public Double cost;             // as in Run
+        public double[] parts;
     }
 
     /** Two algorithms compared on the same seeds. Lower fitness is better. */

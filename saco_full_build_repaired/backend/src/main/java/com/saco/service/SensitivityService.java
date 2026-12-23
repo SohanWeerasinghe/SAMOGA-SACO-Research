@@ -113,7 +113,7 @@ public class SensitivityService {
         List<List<Future<Run>>> runs = new ArrayList<>();
         for (Algorithm a : algorithms)
             for (Setting s : a.settings())
-                runs.add(ComparisonService.startRuns(jobs, job, w, eligible, a, s, result.seeds));
+                runs.add(ComparisonService.startRuns(jobs, job, w, eligible, null, a, s, result.seeds));
         Iterator<List<Future<Run>>> next = runs.iterator();
         for (Algorithm a : algorithms) {
             List<SettingResult> rows = new ArrayList<>();

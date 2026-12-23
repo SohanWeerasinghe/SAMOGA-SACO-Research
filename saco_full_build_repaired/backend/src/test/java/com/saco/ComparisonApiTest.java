@@ -118,6 +118,67 @@ class ComparisonApiTest {
         assertFalse(r.conclusion.isBlank());
     }
 
+    private static CostModel cost(double weight, double... prices) {
+        CostModel cost = new CostModel();
+        cost.weight = weight;
+        cost.pricesPerHour = prices;
+        return cost;
+    }
+
+    @Test
+    void costIsReportedAndCanBeWeighted() throws Exception {
+        ComparisonRequest req = request();
+        ComparisonResult plain = finish(start(req)).result;
+        assertNull(plain.algorithms.get(0).runs.get(0).parts);
+
+        double[] prices = {0.04, 0.07, 0.10, 0.13, 0.17};
+        req.cost = cost(0, prices);
+        ComparisonResult reported = finish(start(req)).result;
+        req.cost = cost(0.5, prices);
+        ComparisonResult weighted = finish(start(req)).result;
+
+        double[] w = {0.40, 0.20, 0.15, 0.15, 0.10};
+        for (int a = 0; a < 3; a++)
+            for (int i = 0; i < 8; i++) {
+                Run same = reported.algorithms.get(a).runs.get(i);
+                assertEquals(plain.algorithms.get(a).runs.get(i).fitness, same.fitness);
+                Run run = weighted.algorithms.get(a).runs.get(i);
+                double sum = 0;
+                for (int p = 0; p < 5; p++) sum += w[p] * run.parts[p];
+                assertEquals(0.5 * sum + 0.5 * run.parts[5], run.fitness, 1e-12);
+                assertTrue(run.parts[5] >= 1 - 1e-12);
+                // Cost and its part are the same number on two scales.
+                assertEquals(same.cost / same.parts[5], run.cost / run.parts[5], 1e-9);
+            }
+        assertTrue(meanCost(weighted) < meanCost(reported), "A cost weight should lower the cost");
+        assertEquals(reported.baselines.get(0).cost, weighted.baselines.get(0).cost);
+    }
+
+    private static double meanCost(ComparisonResult r) {
+        return r.algorithms.stream().flatMap(a -> a.runs.stream()).mapToDouble(x -> x.cost).average().orElseThrow();
+    }
+
+    @Test
+    void costOfAScheduleIsBusyTimeTimesPrice() throws Exception {
+        ComparisonRequest req = request();
+        req.workload.capacityAware = false;
+        req.cost = cost(0.2, 1, 2, 3, 4, 5);
+        ComparisonResult r = finish(start(req)).result;
+        double expected = 0;   // Round-Robin puts task i on VM i % 5
+        for (int i = 0; i < 40; i++)
+            expected += req.workload.tasks.get(i).lengthMI / req.workload.vms.get(i % 5).mips / 3600 * (1 + i % 5);
+        assertEquals(expected, r.baselines.get(0).cost, 1e-12);
+    }
+
+    @Test
+    void unsuitablePricesAreRejected() throws Exception {
+        for (CostModel wrong : List.of(cost(1.5, 1, 1, 1, 1, 1), cost(0.5, 1, 1), cost(0.5, 1, 1, 0, 1, 1))) {
+            ComparisonRequest req = request();
+            req.cost = wrong;
+            expectBadRequest(req);
+        }
+    }
+
     @Test
     void repeatingGivesTheSameNumbers() throws Exception {
         ComparisonResult a = finish(start(request())).result;

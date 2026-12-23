@@ -27,7 +27,9 @@ It has two parts:
   Google 2011 and Azure 2020 traces into workloads. The Sensitivity view shows how
   much each result moves when the settings change. Every experiment can be saved
   as a file that others can run again to check the numbers. Teaching mode
-  explains one generation step by step. The dissertation results come from
+  explains one generation step by step, and weight sliders show how the ranking
+  depends on the weights of makespan, cost and balance. Cost uses example prices
+  and is not part of the dissertation. The dissertation results come from
   running SAMOGA directly, not through SACO.
 
 ## Repository layout

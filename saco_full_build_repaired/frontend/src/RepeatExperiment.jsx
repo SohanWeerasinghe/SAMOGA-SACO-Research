@@ -23,6 +23,7 @@ function detailsOf(file) {
     ['Seeds', seeds],
     ['Each run', `population ${workload.populationSize}, ` + (workload.maxEvaluations
       ? `${workload.maxEvaluations} evaluations` : `${workload.maxGenerations} generations`)],
+    ...(request.cost ? [['Cost', `${Math.round(request.cost.weight * 100)}% of the fitness, with a price for every VM`]] : []),
     ...(file.algorithm ? [['Own algorithm', `${file.algorithm.name} (its script is in the file)`]] : []),
     ['Saved numbers', `${file.results.numbers.length}`]
   ];

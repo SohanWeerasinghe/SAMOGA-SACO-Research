@@ -122,6 +122,9 @@ public class ComparisonService {
             throw new IllegalArgumentException("testSeeds must be between 5 and 60");
         if (req.tuningSeedStart < 0 || req.testSeedStart < 0)
             throw new IllegalArgumentException("Seeds cannot be negative");
+        PricedObjective.validate(req.cost, req.workload.vms.size());
+        if (req.cost != null && req.custom != null)
+            throw new IllegalArgumentException("Your own algorithm cannot take part in a comparison with prices");
         if (req.tuningSeedStart < req.testSeedStart + req.testSeeds
                 && req.testSeedStart < req.tuningSeedStart + req.tuningSeeds)
             throw new IllegalArgumentException("Tuning seeds and test seeds must not overlap");
@@ -189,7 +192,7 @@ public class ComparisonService {
         Map<Setting, List<Future<Run>>> tuningRuns = new LinkedHashMap<>();
         for (Algorithm a : ALGORITHMS)
             for (Setting s : a.settings())
-                tuningRuns.put(s, startRuns(jobs, job, w, eligible, a, s, tuningSeeds));
+                tuningRuns.put(s, startRuns(jobs, job, w, eligible, req.cost, a, s, tuningSeeds));
         for (Algorithm a : ALGORITHMS) {
             TuningResult best = null;
             for (Setting s : a.settings()) {
@@ -209,14 +212,14 @@ public class ComparisonService {
         job.phase = "Testing";
         Map<Algorithm, List<Future<Run>>> testRuns = new LinkedHashMap<>();
         for (Algorithm a : ALGORITHMS)
-            testRuns.put(a, startRuns(jobs, job, w, eligible, a, chosen.get(a), testSeeds));
+            testRuns.put(a, startRuns(jobs, job, w, eligible, req.cost, a, chosen.get(a), testSeeds));
         for (Algorithm a : ALGORITHMS) {
             result.algorithms.add(summarize(a.key(), a.name(), chosen.get(a).label(),
                     collect(testRuns.get(a))));
         }
         if (req.custom != null) result.algorithms.add(customResult(w, req.custom));
 
-        addBaselines(w, eligible, result);
+        addBaselines(w, eligible, req.cost, result);
         result.pairs = comparePairs(result.algorithms);
         result.conclusion = conclusion(result.algorithms, result.pairs);
         addNotes(result);
@@ -293,9 +296,10 @@ public class ComparisonService {
     }
 
     static List<Future<Run>> startRuns(JobQueue jobs, Job<?> job, OptimizeRequest w,
-                                       boolean[][] eligible, Algorithm a, Setting s, List<Long> seeds) {
+                                       boolean[][] eligible, CostModel cost,
+                                       Algorithm a, Setting s, List<Long> seeds) {
         List<Future<Run>> out = new ArrayList<>();
-        for (long seed : seeds) out.add(jobs.startRun(job, () -> runOnce(w, eligible, a, s, seed)));
+        for (long seed : seeds) out.add(jobs.startRun(job, () -> runOnce(w, eligible, cost, a, s, seed)));
         return out;
     }
 
@@ -310,8 +314,8 @@ public class ComparisonService {
         return out;
     }
 
-    private static Run runOnce(OptimizeRequest w, boolean[][] eligible, Algorithm a,
-                               Setting s, long seed) {
+    private static Run runOnce(OptimizeRequest w, boolean[][] eligible, CostModel cost,
+                               Algorithm a, Setting s, long seed) {
         SamogaEngine.Config config = new SamogaEngine.Config();
         config.algorithmMode = a.mode();
         config.populationSize = w.populationSize;
@@ -326,7 +330,7 @@ public class ComparisonService {
         config.convergenceThreshold = 0;
         s.apply().accept(config);
 
-        MultiResourceObjective objective = SamogaOrchestrationService.buildObjective(w);
+        PricedObjective objective = PricedObjective.of(w, eligible, cost);
         SamogaEngine engine = new SamogaEngine(w.tasks.size(), w.vms.size(), objective, config);
         DecimalEncoder best = engine.optimize();
 
@@ -339,8 +343,10 @@ public class ComparisonService {
         MultiResourceObjective.ObjectiveBreakdown measured = objective.evaluateDetailed(best);
         Run run = new Run();
         run.seed = seed;
-        run.fitness = measured.composite;
+        run.fitness = objective.evaluate(best);
         run.makespan = measured.makespanSeconds;
+        run.cost = objective.cost(best);
+        run.parts = objective.parts(measured, best);
         return run;
     }
 
@@ -351,24 +357,29 @@ public class ComparisonService {
                 throw new IllegalArgumentException(name + " placed a task on a VM it does not fit");
     }
 
-    private static void addBaselines(OptimizeRequest w, boolean[][] eligible, ComparisonResult result) {
+    private static void addBaselines(OptimizeRequest w, boolean[][] eligible, CostModel cost,
+                                     ComparisonResult result) {
         int n = w.tasks.size(), m = w.vms.size();
         long[] lengths = w.tasks.stream().mapToLong(SamogaOrchestrationService::lengthOf).toArray();
         double[] mips = w.vms.stream().mapToDouble(SamogaOrchestrationService::mipsOf).toArray();
-        result.baselines.add(baseline(w, "ROUND_ROBIN", "Round-Robin",
+        PricedObjective objective = PricedObjective.of(w, eligible, cost);
+        result.baselines.add(baseline(objective, m, "ROUND_ROBIN", "Round-Robin",
                 CapacityBaselines.roundRobin(n, m, eligible)));
-        result.baselines.add(baseline(w, "MIN_MIN", "Min-Min",
+        result.baselines.add(baseline(objective, m, "MIN_MIN", "Min-Min",
                 CapacityBaselines.minMin(lengths, mips, eligible)));
     }
 
-    private static BaselineResult baseline(OptimizeRequest w, String key, String name, int[] schedule) {
-        MultiResourceObjective.ObjectiveBreakdown measured = SamogaOrchestrationService
-                .buildObjective(w).evaluateDetailed(encode(schedule, w.vms.size()));
+    private static BaselineResult baseline(PricedObjective objective, int vms, String key,
+                                           String name, int[] schedule) {
+        DecimalEncoder encoded = encode(schedule, vms);
+        MultiResourceObjective.ObjectiveBreakdown measured = objective.evaluateDetailed(encoded);
         BaselineResult row = new BaselineResult();
         row.algorithm = key;
         row.name = name;
-        row.fitness = measured.composite;
+        row.fitness = objective.evaluate(encoded);
         row.makespan = measured.makespanSeconds;
+        row.cost = objective.cost(encoded);
+        row.parts = objective.parts(measured, encoded);
         return row;
     }
 

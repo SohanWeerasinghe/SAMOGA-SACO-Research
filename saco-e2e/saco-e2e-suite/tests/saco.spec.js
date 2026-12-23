@@ -8,9 +8,9 @@ test('01 overview and backend connectivity',async({page,request})=>{
  await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all thirteen navigation destinations',async({page})=>{
+test('02 all fourteen navigation destinations',async({page})=>{
  await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Repeat an experiment','Teaching mode','Overview']){
+ for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Repeat an experiment','Teaching mode','Weight sliders','Overview']){
   await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
    if(label!=='Overview')throw new Error('Missing heading: '+label);
    await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
@@ -490,4 +490,49 @@ test('41 teaching mode uses the workload of the builder and explains a problem',
  await expect(page.getByRole('alert')).toContainText('no VM meets');
  await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
  await nav(page,'Teaching mode').click();await expect(page.getByRole('option',{name:/too large/})).toHaveAttribute('disabled','');
+});
+
+const slide=(page,name,value)=>page.getByRole('slider',{name}).fill(String(value));
+const ranked=page=>page.getByRole('table',{name:'Ranking'}).locator('tbody tr').evaluateAll(rows=>rows.map(r=>[...r.cells].map(c=>c.textContent)));
+async function weigh(page){
+ await open(page);await nav(page,'Weight sliders').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await page.getByLabel(/^Seeds/).fill('5');
+}
+async function runWeights(page){await page.getByRole('button',{name:/^Run /}).click();await expect(page.getByRole('button',{name:'Run again',exact:true})).toBeVisible({timeout:80000});}
+
+test('42 weight sliders change the ranking at once',async({page})=>{
+ await weigh(page);await expect(page.getByRole('slider',{name:'Makespan'})).toHaveValue('40');await runWeights(page);
+ const file=await saveFile(page);const start=await ranked(page);expect(start).toHaveLength(5);
+ for(const [name,group] of [['SHADE','SHADE'],['Min-Min','Min-Min']]){
+  const values=file.results.numbers.filter(n=>n.group===group).map(n=>n.fitness);
+  expect(Number(start.find(r=>r[1]===name)[2])).toBeCloseTo(values.reduce((a,b)=>a+b)/values.length,3);
+ }
+ expect(start.reduce((sum,r)=>sum+parseInt(r[3]),0)).toBeGreaterThan(97);
+ await slide(page,'Cost',100);await slide(page,'Makespan',0);await slide(page,'Balance',0);
+ const cheapest=await ranked(page);const costs=cheapest.map(r=>Number(r[5].slice(1)));
+ expect(costs).toEqual([...costs].sort((a,b)=>a-b));expect(cheapest.map(r=>r[1])).not.toEqual(start.map(r=>r[1]));
+ await expect(page.getByText(/schedules that were made for makespan 40%, cost 0% and balance 60%/)).toBeVisible();
+ await expect(page.getByRole('table',{name:'First place'}).locator('tbody tr')).toHaveCount(3);
+ await page.getByRole('button',{name:'Reset the weights'}).click();expect(await ranked(page)).toEqual(start);
+ await page.reload();await nav(page,'Weight sliders').click();expect(await ranked(page)).toEqual(start);
+});
+test('43 running again with a cost weight finds cheaper schedules and is repeated exactly',async({page,browser})=>{
+ await weigh(page);await runWeights(page);const before=(await ranked(page)).find(r=>r[1]==='SHADE');
+ await slide(page,'Cost',100);await slide(page,'Makespan',50);await slide(page,'Balance',50);
+ await page.getByRole('button',{name:'Run again with these weights'}).click();
+ await expect(page.getByRole('button',{name:'Run again',exact:true})).toBeVisible({timeout:80000});
+ const after=(await ranked(page)).find(r=>r[1]==='SHADE');
+ expect(Number(after[5].slice(1))).toBeLessThan(Number(before[5].slice(1)));
+ const file=await saveFile(page);expect(file.request.cost.weight).toBe(0.5);
+ const other=await repeatElsewhere(browser,page,file);await expect(other.getByText(exact)).toBeVisible();await expect(other.getByText(/^50% of the fitness/)).toBeVisible();
+});
+test('44 weight sliders explain prices',async({page})=>{
+ await weigh(page);await page.getByText('Price of every VM').click();
+ const prices=page.locator('.weight-price-grid input');await expect(prices).toHaveCount(10);
+ await prices.first().fill('0');await page.getByRole('button',{name:'Run the algorithms'}).click();
+ await expect(page.getByRole('alert')).toContainText('Every price per hour must be more than 0');
+ // One dollar per 1,000 MIPS makes the same work cost the same everywhere.
+ const speeds=await page.locator('.weight-price-grid span').allTextContents();
+ for(const [i,text] of speeds.entries())await prices.nth(i).fill(String(Number(text.match(/(\d+) MIPS/)[1])/1000));
+ await runWeights(page);await expect(page.getByText(/With these prices every schedule costs the same/)).toBeVisible();
 });

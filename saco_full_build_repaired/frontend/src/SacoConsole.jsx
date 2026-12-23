@@ -4,6 +4,7 @@ import FairComparison from './FairComparison.jsx';
 import YourAlgorithm from './YourAlgorithm.jsx';
 import RepeatExperiment from './RepeatExperiment.jsx';
 import TeachingMode from './TeachingMode.jsx';
+import WeightSliders from './WeightSliders.jsx';
 import SaveExperiment from './SaveExperiment.jsx';
 import SensitivityView from './SensitivityView.jsx';
 import TraceImport from './TraceImport.jsx';
@@ -58,6 +59,7 @@ function Icon({ name, size=19 }) {
     trash: <><path d="M4 7h16M10 7V4h4v3M6 7l1 14h10l1-14"/></>,
     arrow: <path d="m9 18 6-6-6-6"/>,
     check: <path d="m5 12 4 4L19 6"/>,
+    sliders: <path d="M4 7h9m4 0h3M4 17h3m4 0h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/>,
     book: <path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1Zm0 0v14"/>,
     layers: <><path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5"/></>,
   };
@@ -347,7 +349,7 @@ setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('
 
   const exec=result?.executionResult;
   const resourceData=useMemo(()=>exec?[{name:'CPU',value:exec.reservedCpuUtilization},{name:'RAM',value:exec.reservedRamUtilization},{name:'Storage',value:exec.reservedStorageUtilization},{name:'Bandwidth',value:exec.reservedBandwidthUtilization}].filter(d=>Number.isFinite(d.value)).map(d=>({...d,value:Math.round(d.value*10000)/100})):[],[exec]);
-  const nav=[['overview','Overview','overview'],['builder','Experiment builder','flask'],['results','Results & analysis','chart'],['history','Experiment history','chart'],['comparison','Comparison lab','chart'],['workloads','Workload manager','layers'],['traces','Trace import','download'],['multiseed','Multi-seed experiments','chart'],['algorithm','Your algorithm','plus'],['fair','Fair comparison','check'],['sensitivity','Sensitivity view','settings'],['repeat','Repeat an experiment','play'],['teaching','Teaching mode','book']];
+  const nav=[['overview','Overview','overview'],['builder','Experiment builder','flask'],['results','Results & analysis','chart'],['history','Experiment history','chart'],['comparison','Comparison lab','chart'],['workloads','Workload manager','layers'],['traces','Trace import','download'],['multiseed','Multi-seed experiments','chart'],['algorithm','Your algorithm','plus'],['fair','Fair comparison','check'],['sensitivity','Sensitivity view','settings'],['weights','Weight sliders','sliders'],['repeat','Repeat an experiment','play'],['teaching','Teaching mode','book']];
   return <div className="studio">
     <a className="studio-skip" href="#saco-main">Skip to main content</a>
     <aside className="sidebar"><div className="brand"><div className="brand-mark"><Icon name="layers" size={24}/></div><div><strong>SACO<span> / Studio</span></strong><small>RESEARCH WORKSPACE</small></div></div><div className="nav-label">WORKSPACE</div><nav aria-label="Main navigation">{nav.map(([key,label,icon])=><button key={key} className={`nav-item ${page===key?'active':''}`} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}><Icon name={icon}/>{label}{page===key&&<Icon name="arrow" size={15}/>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-status"><span className={`live-dot ${health==='online'?'is-online':''}`}/><div><strong>{health==='online'?'Engine connected':health==='offline'?'Engine offline':'Checking engine'}</strong><small>Spring Boot · Research API</small></div></div><div className="sidebar-foot">SAMOGA–SACO · Research environment<br/>Synthetic sample data by default</div></div></aside>
@@ -489,6 +491,7 @@ setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('
       {page==='fair'&&<FairComparison startNow={startComparison} onStarted={()=>setStartComparison(false)} request={request} onApply={applyWorkload} disabled={busy || batchRunning}/>}
       {page==='traces'&&<TraceImport request={request} onApply={applyWorkload} onCompare={()=>{setStartComparison(true);setPage('fair');}} disabled={busy || batchRunning}/>}
       {page==='sensitivity'&&<SensitivityView request={request} disabled={busy || batchRunning}/>}
+      {page==='weights'&&<WeightSliders request={request} onApply={applyWorkload} disabled={busy || batchRunning}/>}
       {page==='repeat'&&<RepeatExperiment onApply={applyWorkload} disabled={busy || batchRunning}/>}
       {page==='teaching'&&<TeachingMode request={request}/>}
 {page==='workloads'&&

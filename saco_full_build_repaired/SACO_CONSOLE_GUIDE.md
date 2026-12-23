@@ -57,6 +57,16 @@ Average loss is what a randomly picked setting costs on average compared with th
 
 The size of the move depends on which settings are tried, and the algorithms have different parameters. Report the settings together with the numbers. A small move does not mean the best result.
 
+## Weight sliders
+Weight sliders show how the ranking depends on what matters to you: makespan, cost or balance. Click Run the algorithms once, then move the sliders. The ranking changes at once.
+
+* Moving a slider scores the same schedules again with other weights. Click Run again with these weights to let the genetic algorithms look for new schedules. The page says which of the two you see.
+* Before the run, every genetic algorithm gets its best of 6 settings, tried on 5 separate seeds, as in the fair comparison.
+* Balance combines the RAM, storage, bandwidth and task fairness weights of the Experiment builder in their own proportions. With cost at 0% the fitness is the same as on the other pages.
+* Cost is the busy time of every VM multiplied by its price. In the fitness it is divided by the lowest possible cost. The prices at the start are examples, not those of a provider, so enter your own if you have them.
+* If every VM asks the same price for the same amount of work, all schedules cost the same and cost cannot change the ranking.
+* Your own algorithm does not take part, because scripts cannot see the prices.
+
 ## Repeat an experiment
 Click Save experiment file next to the result of a single run, a multi-seed experiment, a fair comparison or a sensitivity study. The .json file holds the tasks, VMs, settings, seeds and results, and your own script if you used one.
 
