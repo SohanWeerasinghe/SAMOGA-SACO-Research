@@ -72,14 +72,14 @@ def main():
         if shutil.which('npm'): command('Frontend production build',['npm','run','build'],FRONT,timeout=180)
         else: record('Frontend production build',False,'npm not installed')
     if not args.skip_api:
-        for label,url in [('Backend health','http://localhost:8081/actuator/health'),('Frontend HTML','http://localhost:3000/')]:
+        for label,url in [('Backend health','http://localhost:8080/actuator/health'),('Frontend HTML','http://localhost:3000/')]:
             try:
                 with urllib.request.urlopen(url,timeout=6) as r:
                     data=r.read().decode(errors='replace')
                     good=r.status==200 and (('"UP"' in data) if 'health' in label.lower() else ('html' in data.lower()))
                     record(label,good,'HTTP '+str(r.status))
             except Exception as e: record(label,False,e)
-        for label,url in [('Frontend API proxy','http://localhost:3000/api/v1/health'),('Cluster state','http://localhost:8081/api/v1/cluster/state'),('Cluster metrics','http://localhost:8081/api/v1/cluster/metrics')]:
+        for label,url in [('Frontend API proxy','http://localhost:3000/api/v1/health'),('Cluster state','http://localhost:8080/api/v1/cluster/state'),('Cluster metrics','http://localhost:8080/api/v1/cluster/metrics')]:
             try:
                 code,body=fetch('GET',url,timeout=10)
                 record(label,code==200,'HTTP '+str(code)+', '+str(body)[:120])
@@ -91,7 +91,7 @@ def main():
             tasks,vms=base['tasks'],base['vms']
             try:
                 payload=dict(base);payload['mode']='sync';payload['algorithmMode']='SHADE'
-                code,result=fetch('POST','http://localhost:8081/api/v1/optimize',payload,timeout=50)
+                code,result=fetch('POST','http://localhost:8080/api/v1/optimize',payload,timeout=50)
                 record('Synchronous optimize HTTP',code==200,'HTTP '+str(code))
                 if code==200: validate_result('Synchronous execution invariants',result,tasks,vms)
             except Exception as e: record('Synchronous optimize',False,e)
@@ -99,18 +99,18 @@ def main():
                 label='Async '+algorithm
                 try:
                     payload=dict(base);payload['mode']='async';payload['algorithmMode']=algorithm;payload['seed']=77;payload['maxEvaluations']=1000
-                    code,submitted=fetch('POST','http://localhost:8081/api/v1/optimize',payload,timeout=40)
+                    code,submitted=fetch('POST','http://localhost:8080/api/v1/optimize',payload,timeout=40)
                     if code!=202 or not submitted.get('jobId'): raise AssertionError('Submit HTTP '+str(code)+': '+str(submitted)[:250])
                     jobid=submitted['jobId'];deadline=time.monotonic()+90
                     while True:
-                        code,job=fetch('GET','http://localhost:8081/api/v1/jobs/'+jobid,timeout=20)
+                        code,job=fetch('GET','http://localhost:8080/api/v1/jobs/'+jobid,timeout=20)
                         if code!=200: raise AssertionError('Polling HTTP '+str(code))
                         status=job.get('status')
                         if status in ('COMPLETE','COMPLETED'): break
                         if status in ('FAILED','ERROR','NOT_FOUND'): raise AssertionError('Job status '+str(status))
                         if time.monotonic()>deadline: raise AssertionError('90s job timeout')
                         time.sleep(0.5)
-                    code,result=fetch('GET','http://localhost:8081/api/v1/jobs/'+jobid+'/result',timeout=20)
+                    code,result=fetch('GET','http://localhost:8080/api/v1/jobs/'+jobid+'/result',timeout=20)
                     if code!=200: raise AssertionError('Result HTTP '+str(code))
                     validate_result(label+' result invariants',result,tasks,vms)
                     record(label+' lifecycle',True,'HTTP 202 -> COMPLETE -> 200, '+jobid)

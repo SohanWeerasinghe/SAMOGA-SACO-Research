@@ -1,6 +1,6 @@
 # SACO browser E2E suite
 
-Playwright tests for the SACO React console. Start the backend on :8081 and the frontend on :3000 first.
+Playwright tests for the SACO React console. Start the backend on :8080 and the frontend on :3000 first.
 
 ## Install
 
