@@ -1,5 +1,6 @@
 package com.samoga;
 
+import com.samoga.benchmark.CapacityBaselines;
 import com.samoga.encoder.DecimalEncoder;
 import com.samoga.engine.CapacityModel;
 import com.samoga.engine.MultiResourceObjective;
@@ -217,11 +218,19 @@ public class SamogaRunner {
                         (1.0 - makespanWeight) * (15.0 / 60.0),
                         (1.0 - makespanWeight) * (10.0 / 60.0));
 
+        String baseline = getArg(args, "--baseline", "");
+        if (!baseline.isEmpty()) {
+            runBaseline(baseline, taskLength, vmMips, eligibleVms, objective);
+            return;
+        }
+
         // ---- 3. Run SAMOGA ----
         SamogaEngine.Config config = new SamogaEngine.Config();
         config.maxGenerations  = maxGen;
         config.populationSize  = popSize;
-        config.shadeArchiveSize = 10;
+        config.shadeArchiveSize = Integer.parseInt(getArg(args, "--shade-memory", "10"));
+        config.shadeMrSpread = Double.parseDouble(getArg(args, "--shade-mr-spread", "0.1"));
+        config.adaptiveMrFactor = Double.parseDouble(getArg(args, "--adaptive-mr-factor", "1.0"));
         config.algorithmMode = algorithmMode;
         config.fixedCr = fixedCr;
         config.fixedMr = fixedMr;
@@ -268,6 +277,16 @@ public class SamogaRunner {
             System.out.printf(
                     "Fixed parameters: CR=%.4f | MR=%.4f%n",
                     fixedCr, fixedMr);
+        }
+
+        if (algorithmMode == SamogaEngine.AlgorithmMode.SHADE) {
+            System.out.printf(java.util.Locale.ROOT,
+                    "SHADE parameters: memory=%d | MR spread=%.4f%n",
+                    config.shadeArchiveSize, config.shadeMrSpread);
+        }
+        if (algorithmMode == SamogaEngine.AlgorithmMode.FITNESS_ADAPTIVE) {
+            System.out.printf(java.util.Locale.ROOT,
+                    "Adaptive parameters: MR range factor=%.4f%n", config.adaptiveMrFactor);
         }
 
         long startMs = System.currentTimeMillis();
@@ -345,6 +364,28 @@ public class SamogaRunner {
 
         System.out.println("\nAll results exported to: " + outputDir + "/");
         System.out.println("Run 'python scripts/visualize.py " + outputDir + "' to generate plots.");
+    }
+
+    /** Build one Round-Robin or Min-Min schedule, print its scores and stop. */
+    private static void runBaseline(String name, long[] taskLength, double[] vmMips,
+                                    boolean[][] eligibleVms, MultiResourceObjective objective) {
+        int[] schedule;
+        switch (name) {
+            case "rr":     schedule = CapacityBaselines.roundRobin(taskLength.length, vmMips.length, eligibleVms); break;
+            case "minmin": schedule = CapacityBaselines.minMin(taskLength, vmMips, eligibleVms); break;
+            default: throw new IllegalArgumentException("--baseline must be rr or minmin");
+        }
+        DecimalEncoder encoded = new DecimalEncoder(taskLength.length, vmMips.length);
+        for (int t = 0; t < schedule.length; t++) encoded.forceAssign(t, schedule[t]);
+        MultiResourceObjective.ObjectiveBreakdown bd = objective.evaluateDetailed(encoded);
+        if (eligibleVms != null) {
+            System.out.println("Capacity violations in final schedule: "
+                    + CapacityModel.violations(schedule, eligibleVms));
+        }
+        System.out.printf(java.util.Locale.ROOT,
+                "BASELINE,%s,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f%n", name,
+                bd.composite, bd.makespan, bd.ramImbalance, bd.storageImbalance,
+                bd.bwImbalance, bd.fairnessPenalty);
     }
 
     // -------------------------------------------------------------------------

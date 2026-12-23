@@ -37,8 +37,10 @@ METRICS = ("fitness", "makespan", "ram_cv", "storage_cv",
            "bandwidth_cv", "fairness_penalty", "rsi")
 
 
-def run_one(algorithm, seed, args, output_root, cache):
-    folder = output_root / algorithm / f"seed-{seed}"
+def run_one(algorithm, seed, args, output_root, cache, extra=(), name=None):
+    """Run one GA. extra adds runner options; name labels the setting."""
+    name = name or algorithm
+    folder = output_root / name / f"seed-{seed}"
     folder.mkdir(parents=True, exist_ok=False)
     command = [
         "java", "-cp", str(JAR), "com.samoga.SamogaRunner",
@@ -52,7 +54,7 @@ def run_one(algorithm, seed, args, output_root, cache):
         "--fairness-aging", args.fairness_aging,
         "--resource-model", args.resource_model,
         "--resource-seed", str(args.resource_seed),
-        "--task-cache", str(cache), "--output", str(folder),
+        "--task-cache", str(cache), "--output", str(folder), *extra,
     ]
     result = subprocess.run(command, cwd=PROJECT, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -80,7 +82,7 @@ def run_one(algorithm, seed, args, output_root, cache):
                      result.stdout)
 
     return {
-        "algorithm": algorithm, "seed": seed, "fitness": fitness,
+        "algorithm": name, "seed": seed, "fitness": fitness,
         "makespan": float(last["makespan"]),
         "ram_cv": float(last["ramImbalance"]),
         "storage_cv": float(last["storageImbalance"]),

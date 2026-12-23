@@ -48,6 +48,8 @@ public class SamogaEngine {
         public long maxEvaluations = 0;
         public int    tournamentSize   = 3;
         public int    shadeArchiveSize = 10;
+        public double shadeMrSpread    = 0.1;    // spread of SHADE's MR draw
+        public double adaptiveMrFactor = 1.0;    // scales the fitness-adaptive MR range
         public double eliteRatio       = 0.10;   // top 10% survive unchanged
         public double fairnessMultiplier = 0.9;  // fitness bonus for long-waiting tasks
         public int    starvationThreshold = 50;  // gens without assignment = starving
@@ -105,6 +107,8 @@ public class SamogaEngine {
                 || config.maxEvaluations < 0
                 || (config.maxEvaluations > 0
                     && config.maxEvaluations < config.populationSize)
+                || !Double.isFinite(config.adaptiveMrFactor)
+                || config.adaptiveMrFactor <= 0 || config.adaptiveMrFactor > 10
                 || config.shadeArchiveSize <= 0 || config.convergenceWindow <= 0
                 || !Double.isFinite(config.eliteRatio) || config.eliteRatio < 0 || config.eliteRatio >= 1)
             throw new IllegalArgumentException("Invalid problem dimensions or GA configuration");
@@ -115,6 +119,7 @@ public class SamogaEngine {
         this.config    = config;
         this.rng       = config.seed == null ? new Random() : new Random(config.seed);
         this.shade     = new ShadeArchive(config.shadeArchiveSize, rng);
+        this.shade.setMrSpread(config.shadeMrSpread);
         this.taskWaitGenerations = new int[numTasks];
     }
 
@@ -325,7 +330,8 @@ public class SamogaEngine {
                         fitness[p1], fitness[p2],
                         meanFitness, generationBest);
                 offspringMr = FitnessAdaptiveRates.mutationRate(
-                        fitness[p1], meanFitness, generationBest);
+                        fitness[p1], meanFitness, generationBest,
+                        config.adaptiveMrFactor);
             } else {
                 offspringCr = cr;
                 offspringMr = mr;
@@ -380,7 +386,8 @@ public class SamogaEngine {
             // Keep recorded averages within the valid adaptive
             // ranges despite floating-point accumulation error.
             averageCr = Math.max(0.50, Math.min(0.90, averageCr));
-            averageMr = Math.max(0.01, Math.min(0.10, averageMr));
+            averageMr = Math.max(0.01 * config.adaptiveMrFactor,
+                    Math.min(0.10 * config.adaptiveMrFactor, averageMr));
 
             return new double[] { averageCr, averageMr };
         }

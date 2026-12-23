@@ -35,9 +35,19 @@ public final class FitnessAdaptiveRates {
             double meanFitness,
             double bestFitness) {
 
+        return mutationRate(parentFitness, meanFitness, bestFitness, 1.0);
+    }
+
+    /** As above, with the MR range [0.01, 0.10] multiplied by {@code factor}. */
+    public static double mutationRate(
+            double parentFitness,
+            double meanFitness,
+            double bestFitness,
+            double factor) {
+
         return calculateRate(
                 parentFitness, meanFitness, bestFitness,
-                0.01, 0.10);
+                0.01 * factor, 0.10 * factor);
     }
 
     private static double calculateRate(

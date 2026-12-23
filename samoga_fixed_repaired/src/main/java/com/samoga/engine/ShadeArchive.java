@@ -36,6 +36,9 @@ public class ShadeArchive {
     private int pointer;                    // current write position (circular)
     private final Random rng;
 
+    /** Spread of the Cauchy draw for MR. */
+    private double mrSpread = 0.1;
+
     // Tracking successful parameters within a generation
     private final List<Double> successCr = new ArrayList<>();
     private final List<Double> successMr = new ArrayList<>();
@@ -71,6 +74,13 @@ public class ShadeArchive {
         java.util.Arrays.fill(mrHistory, 0.05);
     }
 
+    /** Change the spread of the MR draw (default 0.1). */
+    public void setMrSpread(double spread) {
+        if (!Double.isFinite(spread) || spread <= 0)
+            throw new IllegalArgumentException("MR spread must be positive");
+        this.mrSpread = spread;
+    }
+
     // -------------------------------------------------------------------------
     // Parameter Sampling
     // -------------------------------------------------------------------------
@@ -90,13 +100,13 @@ public class ShadeArchive {
 
     /**
      * Sample mutation rate MR for the current generation.
-     * Drawn from Cauchy C(μMR, 0.1) - heavy tails allow occasional large jumps.
+     * Drawn from Cauchy C(μMR, spread), spread 0.1 by default - heavy tails allow occasional large jumps.
      *
      * @return clamped mutation rate in [MR_MIN, MR_MAX]
      */
     public double sampleMutationRate() {
         double mu  = mrHistory[rng.nextInt(archiveSize)];
-        double mr  = mu + 0.1 * cauchySample();
+        double mr  = mu + mrSpread * cauchySample();
         currentMr  = clamp(mr, MR_MIN, MR_MAX);
         return currentMr;
     }
