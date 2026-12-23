@@ -19,6 +19,23 @@ Second check: change t0.cpuCores from .3 to 3. Both VMs have 2 cores, so submiss
 
 Other interfaces remain at http://localhost:8080/capacity.html and /assignment-import.html and /capacity-optimize.html.
 
+## Trace import
+Open Trace import, choose a trace file and click Import trace. The tasks and VMs become the current workload. Compare the algorithms on it then runs the Fair comparison.
+
+| Trace | File | From the trace | Generated |
+|---|---|---|---|
+| [Alibaba 2018](https://github.com/alibaba/clusterdata/blob/master/cluster-trace-v2018/trace_2018.md) | `batch_task.csv` or `batch_task.tar.gz` | CPU, RAM, run time | storage, bandwidth |
+| [Google 2011](https://github.com/google/cluster-data/blob/master/ClusterData2011_2.md) | one or more `task_events` part files | CPU, RAM, storage, run time | bandwidth |
+| [Azure 2020 packing trace](https://github.com/Azure/AzurePublicDataset/blob/master/AzureTracesForPacking2020.md) | the `.zip`, or the `.sqlite` file in it | CPU, RAM, storage (SSD), bandwidth, lifetime | nothing |
+
+* The file is read in the browser and is not uploaded. The full Alibaba file (800 MB) takes about half a minute. Up to 1,000 tasks are sampled, and the same file, size and sample seed always give the same tasks.
+* Alibaba: with the default settings this gives the same tasks and VMs as the experiments in `results/`.
+* Google and Azure give each request as a share of a machine. A full machine is taken as the largest VM in the workload. Azure shares differ by machine model, so the model that can hold the most requests is used.
+* Google: the run time is from the last start of a task to its finish. Tasks that were evicted, failed or did not finish in the chosen files are left out.
+* Azure: a task is a virtual machine, not a batch job. Machines without a known end are left out, and by default those that lived longer than 24 hours, because a few of them would decide the whole makespan. Low-priority machines may have been stopped early.
+* Task length is requested cores x run time x 1,000 MIPS. Arrival times and dependencies are not used.
+* The Google and Azure traces are published under CC-BY. Their pages say what to cite.
+
 ## Fair comparison
 Open Fair comparison and click Load example workload (50 tasks, 10 VMs), or use your own workload. Then click Start fair comparison.
 

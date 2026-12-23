@@ -8,9 +8,9 @@ test('01 overview and backend connectivity',async({page,request})=>{
  await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all nine navigation destinations',async({page})=>{
+test('02 all ten navigation destinations',async({page})=>{
  await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Multi-seed experiments','Your algorithm','Fair comparison','Overview']){
+ for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Overview']){
   await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
    if(label!=='Overview')throw new Error('Missing heading: '+label);
    await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
@@ -239,4 +239,93 @@ test('26 Compare it starts the comparison and shows the result',async({page})=>{
  await expect(page.getByRole('table',{name:'Test results'}).getByRole('cell',{name:'Longest task first',exact:true})).toBeVisible();
  await nav(page,'Your algorithm').click();await nav(page,'Fair comparison').click();
  await expect(page.getByRole('button',{name:'Start fair comparison'})).toBeEnabled();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
+});
+
+// Made-up rows in the layout of each public trace.
+const zlib=require('zlib');
+const alibabaRows='bad,row\n'+Array.from({length:12},(_,i)=>['M'+i,i===4?2:1,'j_'+i,1,i===2?'Failed':'Terminated',1000+i,1000+i+(i===5?0:60*(i+1)),[50,100,200,30,400,100][i%6],0.1+i/10].join(',')+'\n').join('');
+const googleRow=(time,job,event,cpu,ram,disk)=>[time*1e6,'',job,0,'',event,'user',1,0,cpu,ram,disk,0].join(',')+'\n';
+function tar(name,text){
+ const header=Buffer.alloc(512);header.write(name,0);header.write(Buffer.byteLength(text).toString(8).padStart(11,'0'),124);header.write('ustar',257);
+ return Buffer.concat([header,Buffer.from(text),Buffer.alloc(1024+(512-Buffer.byteLength(text)%512)%512)]);
+}
+function zip(name,data){
+ const packed=zlib.deflateRawSync(data),n=Buffer.from(name),local=Buffer.alloc(30),entry=Buffer.alloc(46),end=Buffer.alloc(22);
+ local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(8,8);local.writeUInt16LE(n.length,26);
+ entry.writeUInt32LE(0x02014b50,0);entry.writeUInt16LE(8,10);entry.writeUInt32LE(packed.length,20);entry.writeUInt32LE(data.length,24);entry.writeUInt16LE(n.length,28);
+ end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);end.writeUInt32LE(46+n.length,12);end.writeUInt32LE(30+n.length+packed.length,16);
+ return Buffer.concat([local,n,packed,entry,n,end]);
+}
+async function chooseTrace(page,files,name){
+ await page.locator('input[type=file]').setInputFiles(files.map(([file,buffer])=>({name:file,mimeType:'application/octet-stream',buffer:Buffer.from(buffer)})));
+ if(name)await expect(page.getByText('recognised as '+name)).toBeVisible();
+}
+async function importedTasks(page){
+ await page.getByRole('button',{name:'Import trace'}).click();await expect(page.getByText('The import worked.')).toBeVisible();
+ const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'Download tasks (CSV)'}).click();
+ const lines=require('fs').readFileSync(await (await waiting).path(),'utf8').trim().split('\n').slice(1);
+ return lines.map(l=>l.split(',').slice(1,6).map(Number));
+}
+function expectClose(actual,expected){
+ expect(actual.length).toBe(expected.length);
+ actual.flat().forEach((value,i)=>expect(Math.abs(value/expected.flat()[i]-1)).toBeLessThan(1e-12));
+}
+
+test('27 Alibaba trace gives the same tasks as SAMOGA',async({page})=>{
+ // From AlibabaTraceParser (sample seed 7) and ResourceDemandModel (seed 11) on the same rows.
+ const expected=[[.5,917.504,8031.421209762029,182.1899616921143,210000],[1,1572.864,2166.7965613313095,45.35532356437509,720000],[1,1048.576,1680.7824615754978,368.2854005821407,480000],[4,1441.792,268.2097087357458,175.68454387340603,2640000]];
+ await open(page);await nav(page,'Trace import').click();
+ for(const file of [['batch_task.csv',alibabaRows],['batch_task.csv.gz',zlib.gzipSync(alibabaRows)],['batch_task.tar.gz',zlib.gzipSync(tar('batch_task.csv',alibabaRows))]]){
+  await chooseTrace(page,[file],'Alibaba 2018');
+  await page.getByLabel(/Number of tasks/).fill('4');await page.getByLabel('Sample seed').fill('7');await page.getByLabel(/generated values/).fill('11');
+  expectClose(await importedTasks(page),expected);
+ }
+ const table=page.getByRole('table',{name:'Resources of the imported tasks'});
+ await expect(table.getByRole('row').filter({hasText:'RAM'})).toContainText('from trace');
+ await expect(table.getByRole('row').filter({hasText:'Storage'})).toContainText('generated');
+});
+test('28 Google trace joins the start and end of a task across files',async({page})=>{
+ const first=googleRow(0,1,1,.5,.5,.5)+googleRow(10,2,1,.25,.5,.001)+googleRow(20,3,1,.5,.25,.002)+googleRow(30,4,1,.5,.5,.5)+googleRow(40,3,2,.5,.25,.002);
+ const second=googleRow(50,1,4,.5,.5,.5)+googleRow(110,2,4,.25,.5,.001)+googleRow(120,3,4,.5,.25,.002)+googleRow(7230,4,4,.5,.5,.5);
+ await open(page);await nav(page,'Trace import').click();
+ await chooseTrace(page,[['part-00001-of-00500.csv.gz',zlib.gzipSync(second)],['part-00000-of-00500.csv.gz',zlib.gzipSync(first)]],'Google 2011');
+ await page.getByLabel(/Longest task in hours/).fill('1');
+ // Only job 2 counts: 1 began before the trace, 3 was evicted, 4 is too long. Bandwidth is generated for row 7.
+ expectClose(await importedTasks(page),[[1,4096,102.4,77.24829145841842,100000]]);
+ await expect(page.getByText('fewer than you asked for')).toBeVisible();
+ await expect(page.getByText('1 row left out: longer than your limit.')).toBeVisible();
+});
+test('29 Azure trace has all four resources from the trace',async({page})=>{
+ const sql=await require('../../../saco_full_build_repaired/frontend/node_modules/sql.js')();const db=new sql.Database();
+ db.run(`CREATE TABLE vm (vmId INTEGER PRIMARY KEY, tenantId INTEGER, vmTypeId INTEGER, priority INTEGER, starttime REAL, endtime REAL) WITHOUT ROWID;
+  CREATE TABLE vmType (id INTEGER PRIMARY KEY, vmTypeId INTEGER, machineId INTEGER, core DOUBLE, memory DOUBLE, hdd DOUBLE, ssd DOUBLE, nic DOUBLE);
+  INSERT INTO vmType VALUES (1,1,5,.25,.5,NULL,.125,.1),(2,1,6,.9,.9,NULL,.9,.9),(3,2,5,.5,.5,NULL,.5,.5);
+  INSERT INTO vm VALUES (1,1,1,0,1.0,1.5),(2,1,1,0,-1.0,1.0),(3,1,1,0,2.0,NULL),(4,1,2,0,1.0,3.0),(5,1,3,0,1.0,1.1)`);
+ await open(page);await nav(page,'Trace import').click();
+ await chooseTrace(page,[['trace.zip',zip('packing_trace_zone_a_v1.sqlite',Buffer.from(db.export()))]],'Azure 2020 (packing trace)');
+ await expect(page.getByLabel(/Longest task in hours/)).toHaveValue('24');
+ expectClose(await importedTasks(page),[[1,4096,12800,200,43200000]]);
+ await expect(page.getByRole('table',{name:'Resources of the imported tasks'}).getByText('from trace',{exact:true})).toHaveCount(5);
+});
+test('30 trace import explains wrong files and settings',async({page})=>{
+ await open(page);await nav(page,'Trace import').click();const alert=page.getByRole('alert');
+ await chooseTrace(page,[['notes.csv','a,b\n1,2\n']]);await expect(alert).toContainText('notes.csv is not one of the supported trace files');
+ await chooseTrace(page,[['a.zip',zip('readme.txt',Buffer.from('x'))]]);await expect(alert).toContainText('There is no .csv or .sqlite file in this zip');
+ await chooseTrace(page,[['a.csv',alibabaRows],['b.csv',googleRow(10,2,1,.25,.5,.001)]]);await expect(alert).toContainText('different traces');
+ await expect(page.getByRole('button',{name:'Import trace'})).toBeDisabled();
+ await chooseTrace(page,[['batch_task.csv',alibabaRows]],'Alibaba 2018');await expect(alert).toHaveCount(0);
+ await page.getByLabel(/Number of tasks/).fill('1001');await page.getByRole('button',{name:'Import trace'}).click();await expect(alert).toContainText('from 1 to 1,000');
+ await page.getByLabel(/Number of tasks/).fill('5');await page.getByLabel(/Longest task in hours/).fill('0.001');
+ await page.getByRole('button',{name:'Import trace'}).click();await expect(alert).toContainText('No usable task was found');
+});
+test('31 imported trace is saved, loaded and compared',async({page})=>{
+ await open(page);await nav(page,'Trace import').click();
+ await chooseTrace(page,[['batch_task.csv',alibabaRows]],'Alibaba 2018');await importedTasks(page);
+ await page.getByRole('button',{name:'Save as dataset'}).click();await expect(page.getByText('Saved in the Workload manager')).toBeVisible();
+ await nav(page,'Workload manager').click();await expect(page.getByText('9 tasks · 10 VMs')).toBeVisible();
+ await expect(page.getByText('Generated with seed 2026: Storage, Bandwidth.')).toBeVisible();
+ await nav(page,'Trace import').click();await chooseTrace(page,[['batch_task.csv',alibabaRows]],'Alibaba 2018');await importedTasks(page);
+ await page.getByRole('button',{name:'Compare the algorithms on it'}).click();
+ await expect(page.getByRole('checkbox',{name:/Balance load by VM size/})).toBeChecked();await expect(page.getByText('population 20')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
 });

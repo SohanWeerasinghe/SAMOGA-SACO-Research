@@ -39,7 +39,7 @@
   font-size: 13px;
   font-weight: 600;
 }
-.multiseed-input-grid input {
+.multiseed-input-grid input, .multiseed-input-grid select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -107,3 +107,6 @@
 .script-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .script-toolbar .btn { width: auto; }
 .script-actions { margin: 0 0 16px; }
+.trace-origin { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700;
+  white-space: nowrap; background: #ecf9f3; color: #176a4d; }
+.trace-origin.is-generated { background: #fff8e9; color: #94651e; }

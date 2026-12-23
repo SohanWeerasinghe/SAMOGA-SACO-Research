@@ -21,6 +21,24 @@ function readDatasets() {
   }
 }
 
+// Adds a workload to the saved datasets. Returns the new list, or null when
+// the browser has no space left.
+export function addDataset({name, description, source, tasks, vms}) {
+  const next = [{
+    id: globalThis.crypto?.randomUUID?.() || `dataset-${Date.now()}`,
+    name, description, source,
+    savedAt: new Date().toISOString(),
+    tasks: structuredClone(tasks),
+    vms: structuredClone(vms)
+  }, ...readDatasets()];
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return null;
+  }
+}
+
 function parseCSV(text) {
   const rows = [];
   let row = [], field = '', quoted = false;
@@ -211,20 +229,20 @@ export default function WorkloadManager({
       return;
     }
 
-    const record = {
-      id: globalThis.crypto?.randomUUID?.() ||
-        `dataset-${Date.now()}`,
+    const next = addDataset({
       name: name.trim(),
       description: description.trim(),
       source: source.trim(),
-      savedAt: new Date().toISOString(),
-      tasks: structuredClone(request.tasks),
-      vms: structuredClone(request.vms)
-    };
+      tasks: request.tasks,
+      vms: request.vms
+    });
 
-    if (persist([record, ...datasets])) {
-      setNotice(`Saved dataset: ${record.name}`);
+    if (next) {
+      setDatasets(next);
+      setNotice(`Saved dataset: ${name.trim()}`);
       setName('');
+    } else {
+      setNotice('Browser storage failed. Export or free storage space.');
     }
   }
 

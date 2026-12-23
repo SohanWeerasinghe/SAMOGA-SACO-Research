@@ -2,6 +2,7 @@ import SacoVisualizationStudio from './SacoVisualizationStudio';
 import MultiSeedRunner from './MultiSeedRunner.jsx';
 import FairComparison from './FairComparison.jsx';
 import YourAlgorithm from './YourAlgorithm.jsx';
+import TraceImport from './TraceImport.jsx';
 import WorkloadManager, { validateWorkload } from './WorkloadManager.jsx';
 import {
   migrateLegacyStorage,
@@ -341,7 +342,7 @@ setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('
 
   const exec=result?.executionResult;
   const resourceData=useMemo(()=>exec?[{name:'CPU',value:exec.reservedCpuUtilization},{name:'RAM',value:exec.reservedRamUtilization},{name:'Storage',value:exec.reservedStorageUtilization},{name:'Bandwidth',value:exec.reservedBandwidthUtilization}].filter(d=>Number.isFinite(d.value)).map(d=>({...d,value:Math.round(d.value*10000)/100})):[],[exec]);
-  const nav=[['overview','Overview','overview'],['builder','Experiment builder','flask'],['results','Results & analysis','chart'],['history','Experiment history','chart'],['comparison','Comparison lab','chart'],['workloads','Workload manager','layers'],['multiseed','Multi-seed experiments','chart'],['algorithm','Your algorithm','plus'],['fair','Fair comparison','check']];
+  const nav=[['overview','Overview','overview'],['builder','Experiment builder','flask'],['results','Results & analysis','chart'],['history','Experiment history','chart'],['comparison','Comparison lab','chart'],['workloads','Workload manager','layers'],['traces','Trace import','download'],['multiseed','Multi-seed experiments','chart'],['algorithm','Your algorithm','plus'],['fair','Fair comparison','check']];
   return <div className="studio">
     <a className="studio-skip" href="#saco-main">Skip to main content</a>
     <aside className="sidebar"><div className="brand"><div className="brand-mark"><Icon name="layers" size={24}/></div><div><strong>SACO<span> / Studio</span></strong><small>RESEARCH WORKSPACE</small></div></div><div className="nav-label">WORKSPACE</div><nav aria-label="Main navigation">{nav.map(([key,label,icon])=><button key={key} className={`nav-item ${page===key?'active':''}`} aria-current={page===key?'page':undefined} onClick={()=>setPage(key)}><Icon name={icon}/>{label}{page===key&&<Icon name="arrow" size={15}/>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-status"><span className={`live-dot ${health==='online'?'is-online':''}`}/><div><strong>{health==='online'?'Engine connected':health==='offline'?'Engine offline':'Checking engine'}</strong><small>Spring Boot · Research API</small></div></div><div className="sidebar-foot">SAMOGA–SACO · Research environment<br/>Synthetic sample data by default</div></div></aside>
@@ -481,6 +482,7 @@ setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('
       {page==='multiseed'&&<MultiSeedRunner request={request} disabled={busy || batchRunning}/>}
       {page==='algorithm'&&<YourAlgorithm request={request} onCompare={()=>{setStartComparison(true);setPage('fair');}} disabled={busy || batchRunning}/>}
       {page==='fair'&&<FairComparison startNow={startComparison} onStarted={()=>setStartComparison(false)} request={request} onApply={applyWorkload} disabled={busy || batchRunning}/>}
+      {page==='traces'&&<TraceImport request={request} onApply={applyWorkload} onCompare={()=>{setStartComparison(true);setPage('fair');}} disabled={busy || batchRunning}/>}
 {page==='workloads'&&
         <WorkloadManager
           request={request}
