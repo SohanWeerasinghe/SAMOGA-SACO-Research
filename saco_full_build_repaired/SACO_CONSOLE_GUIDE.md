@@ -57,6 +57,15 @@ Average loss is what a randomly picked setting costs on average compared with th
 
 The size of the move depends on which settings are tried, and the algorithms have different parameters. Report the settings together with the numbers. A small move does not mean the best result.
 
+## Repeat an experiment
+Click Save experiment file next to the result of a single run, a multi-seed experiment, a fair comparison or a sensitivity study. The .json file holds the tasks, VMs, settings, seeds and results, and your own script if you used one.
+
+Anyone with this app can open the file in Repeat an experiment and click Run it again. The page checks every number against the file (differences below 1e-12 count as equal) and says how many are the same.
+
+* The file also records the version of the algorithms, the Java version and the kind of computer. Another kind of computer can round the last digit of a calculation differently, and a few runs then give a slightly different result. The page says so when the numbers differ.
+* Running times are not compared. A run without a random seed cannot be saved.
+* The tasks are in the file. If they come from a public trace, check the terms of the trace before you share it.
+
 ## Your own algorithm
 Open Your algorithm to write or upload a short JavaScript scheduler. Three examples are included. Click Check script to try it on the current workload, then Compare it. That opens the Fair comparison page and starts a comparison with your algorithm included. The result appears there.
 

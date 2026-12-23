@@ -23,6 +23,15 @@ class SacoApiTest {
     @Autowired ObjectMapper mapper;
 
     @Test
+    void environmentNamesTheAlgorithmVersion() throws Exception {
+        mvc.perform(get("/api/v1/environment"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.algorithms").value(org.hamcrest.Matchers.matchesPattern("[0-9a-f]{12}")))
+           .andExpect(jsonPath("$.computer").isNotEmpty())
+           .andExpect(jsonPath("$.java").isNotEmpty());
+    }
+
+    @Test
     void healthEndpointReturnsUp() throws Exception {
         mvc.perform(get("/api/v1/health"))
            .andExpect(status().isOk())

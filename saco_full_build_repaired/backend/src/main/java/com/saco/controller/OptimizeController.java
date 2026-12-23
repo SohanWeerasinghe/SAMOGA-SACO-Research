@@ -23,6 +23,7 @@ import java.util.*;
  *   POST   /api/v1/cluster/nodes       - register live nodes
  *   GET    /api/v1/cluster/state       - current cluster metrics
  *   GET    /api/v1/health              - health check
+ *   GET    /api/v1/environment         - algorithm version and kind of computer
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -47,6 +48,12 @@ public class OptimizeController {
             "service", "SACO Control Plane",
             "version", "1.0.0"
         ));
+    }
+
+    /** What an experiment file records, to explain why a repeated run may differ. */
+    @GetMapping("/environment")
+    public ResponseEntity<Map<String, String>> environment() {
+        return ResponseEntity.ok(EnvironmentInfo.VALUES);
     }
 
     // Optimization

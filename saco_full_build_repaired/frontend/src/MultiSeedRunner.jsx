@@ -1,4 +1,5 @@
 import {withBatchLock} from './batchLock.js';
+import SaveExperiment from './SaveExperiment.jsx';
 import {useEffect, useMemo, useState} from 'react';
 import {getBatches} from './researchStorage.js';
 import {
@@ -267,11 +268,18 @@ export default function MultiSeedRunner({request, disabled=false}) {
               <h3>Statistical comparison</h3>
               <p>Sample SD (n−1); values from completed runs only.</p>
             </div>
-            <button className="btn btn-secondary btn-small"
-              disabled={!records.length}
-              onClick={()=>downloadCSV(records)}>
-              Export CSV
-            </button>
+            <div className="result-buttons">
+              {active.status === 'COMPLETE' && <SaveExperiment result={records}
+                experiment={{type:'multiseed', request:{
+                  workload:active.request,
+                  seeds:[...new Set(active.tasks.map(t=>t.seed))]
+                }}}/>}
+              <button className="btn btn-secondary btn-small"
+                disabled={!records.length}
+                onClick={()=>downloadCSV(records)}>
+                Export CSV
+              </button>
+            </div>
           </div>
 
           <div className="table-scroll">

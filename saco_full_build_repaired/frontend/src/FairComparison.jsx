@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {downloadRows, useBackgroundJob} from './backgroundJob.js';
+import SaveExperiment from './SaveExperiment.jsx';
 import {parseWorkloadCSV, validateWorkload} from './WorkloadManager.jsx';
 import {openSandbox, runForComparison} from './your-algorithm/sandbox.js';
 import {readAlgorithm} from './your-algorithm/storage.js';
@@ -38,7 +39,7 @@ function downloadCSV(result) {
   downloadRows(rows, 'saco-fair-comparison.csv');
 }
 
-function Results({result}) {
+function Results({result, experiment}) {
   const rows = [
     ...result.algorithms.map(a => ({...a, fitness: a.meanFitness, makespan: a.meanMakespan})),
     ...result.baselines
@@ -53,8 +54,11 @@ function Results({result}) {
             in every run. {result.testSeeds.length} test seeds.
             {result.balanceByVmSize ? ' Load balanced by VM size.' : ''}</p>
         </div>
-        <button className="btn btn-secondary btn-small"
-          onClick={() => downloadCSV(result)}>Export CSV</button>
+        <div className="result-buttons">
+          <SaveExperiment experiment={experiment} result={result}/>
+          <button className="btn btn-secondary btn-small"
+            onClick={() => downloadCSV(result)}>Export CSV</button>
+        </div>
       </div>
 
       <div className="comparison-notice is-valid"><b>{result.conclusion}</b></div>
@@ -194,14 +198,15 @@ export default function FairComparison({
     setStarting(true);
     try {
       const custom = withYours ? await runYours() : null;
-      await job.start({
+      const body = {
         workload: request,
         tuningSeedStart: TUNING_SEED_START,
         tuningSeeds: Number(tuningSeeds),
         testSeedStart: TEST_SEED_START,
-        testSeeds: Number(testSeeds),
-        custom
-      }, totalRuns);
+        testSeeds: Number(testSeeds)
+      };
+      await job.start({...body, custom}, totalRuns,
+        {type: 'comparison', request: body, algorithm: custom && yours});
     } catch (e) {
       setError(e.message);
     } finally {
@@ -310,7 +315,7 @@ export default function FairComparison({
       </div>}
 
     <div ref={resultRef} className="result-stack">
-      {status?.status === 'COMPLETE' && <Results result={status.result}/>}
+      {status?.status === 'COMPLETE' && <Results result={status.result} experiment={job.experiment}/>}
     </div>
   </>;
 }

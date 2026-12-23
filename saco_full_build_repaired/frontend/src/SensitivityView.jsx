@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {downloadRows, useBackgroundJob} from './backgroundJob.js';
+import SaveExperiment from './SaveExperiment.jsx';
 import {validateWorkload} from './WorkloadManager.jsx';
 import {openSandbox, runEverySetting} from './your-algorithm/sandbox.js';
 import {readAlgorithm} from './your-algorithm/storage.js';
@@ -81,7 +82,7 @@ function exportCSV(result) {
   downloadRows(rows, 'saco-sensitivity.csv');
 }
 
-function Results({result}) {
+function Results({result, experiment}) {
   return <>
     <section className="panel">
       <div className="panel-heading">
@@ -92,8 +93,11 @@ function Results({result}) {
             {result.change === 'OWN' && ` Population ${result.populationSize}.`}
             {result.balanceByVmSize ? ' Load balanced by VM size.' : ''}</p>
         </div>
-        <button className="btn btn-secondary btn-small"
-          onClick={() => exportCSV(result)}>Export CSV</button>
+        <div className="result-buttons">
+          <SaveExperiment experiment={experiment} result={result}/>
+          <button className="btn btn-secondary btn-small"
+            onClick={() => exportCSV(result)}>Export CSV</button>
+        </div>
       </div>
 
       <div className="comparison-notice is-valid"><b>{result.conclusion}</b></div>
@@ -200,8 +204,9 @@ export default function SensitivityView({request, disabled = false}) {
     try {
       const custom = withYours ? await runYours() : null;
       setSkipped(withYours && !custom);
-      await job.start({workload: request, change, seedStart: SEED_START, seeds: Number(seeds), custom},
-        totalRuns);
+      const body = {workload: request, change, seedStart: SEED_START, seeds: Number(seeds)};
+      await job.start({...body, custom}, totalRuns,
+        {type: 'sensitivity', request: body, algorithm: custom && yours});
     } catch (e) {
       setError(e.message);
     } finally {
@@ -281,7 +286,7 @@ export default function SensitivityView({request, disabled = false}) {
       </div>}
 
     <div ref={resultRef} className="result-stack">
-      {status?.status === 'COMPLETE' && <Results result={status.result}/>}
+      {status?.status === 'COMPLETE' && <Results result={status.result} experiment={job.experiment}/>}
     </div>
   </>;
 }

@@ -132,3 +132,5 @@
   .range-row .range-value { grid-column: 2; grid-row: 1; }
 }
 .result-stack { display: grid; gap: 25px; }
+.result-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.repeat-conclusion { margin: 0 0 18px; font-size: 13px; line-height: 1.6; }

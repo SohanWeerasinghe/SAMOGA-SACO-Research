@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
-async function api(path, options) {
+export async function api(path, options) {
   const response = await fetch(API + path, options);
   const text = await response.text();
   let data = null;
@@ -36,10 +36,12 @@ function save(key, status) {
 
 /**
  * Starts a long experiment on the backend and follows its progress. The last
- * status is kept under `storageKey`, so it survives leaving the page.
+ * status is kept under `storageKey`, so it survives leaving the page. `details`
+ * describes the experiment for its file.
  */
 export function useBackgroundJob(path, storageKey, what) {
   const [status, setStatus] = useState(() => readSaved(storageKey));
+  const [experiment, setExperiment] = useState(() => readSaved(`${storageKey}.experiment`));
   const [error, setError] = useState('');
   const id = status?.status === 'RUNNING' ? status.id : null;
 
@@ -74,11 +76,13 @@ export function useBackgroundJob(path, storageKey, what) {
 
   return {
     status,
+    // What was started, so that it can be saved and repeated.
+    experiment: experiment?.id === status?.id ? experiment : null,
     error,
     setError,
     running: !!id,
     clear: () => setStatus(null),
-    async start(body, totalRuns) {
+    async start(body, totalRuns, details) {
       const started = await api(path, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -87,6 +91,9 @@ export function useBackgroundJob(path, storageKey, what) {
       const next = {
         id: started.id, status: 'RUNNING', phase: 'Waiting', completedRuns: 0, totalRuns
       };
+      const startedExperiment = {...details, id: started.id};
+      setExperiment(startedExperiment);
+      save(`${storageKey}.experiment`, startedExperiment);
       setStatus(next);
       save(storageKey, next);
     },
@@ -104,7 +111,11 @@ export function downloadRows(rows, filename) {
   const csv = rows
     .map(row => row.map(v => `"${String(v).replaceAll('"', '""')}"`).join(','))
     .join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+  downloadFile(csv, filename, 'text/csv;charset=utf-8');
+}
+
+export function downloadFile(text, filename, type) {
+  const url = URL.createObjectURL(new Blob([text], {type}));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;

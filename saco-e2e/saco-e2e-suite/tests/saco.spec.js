@@ -8,9 +8,9 @@ test('01 overview and backend connectivity',async({page,request})=>{
  await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all eleven navigation destinations',async({page})=>{
+test('02 all twelve navigation destinations',async({page})=>{
  await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Overview']){
+ for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Repeat an experiment','Overview']){
   await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
    if(label!=='Overview')throw new Error('Missing heading: '+label);
    await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
@@ -371,4 +371,71 @@ test('34 sensitivity of an own algorithm, stopping and wrong input',async({page}
  await expect(page.getByRole('alert')).toContainText('from 5 to 60');
  await page.getByLabel(/Seeds per setting/).fill('60');await page.getByRole('button',{name:'Show the sensitivity'}).click();
  await page.getByRole('button',{name:'Stop',exact:true}).click();await expect(page.getByText('The study was stopped.')).toBeVisible();
+});
+
+async function saveFile(page){
+ const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'Save experiment file'}).click();
+ const file=await waiting;expect(file.suggestedFilename()).toMatch(/^saco-\w+-\d{4}-\d\d-\d\d\.json$/);
+ return JSON.parse(require('fs').readFileSync(await file.path(),'utf8'));
+}
+async function openFile(page,content){
+ await nav(page,'Repeat an experiment').click();
+ await page.locator('input[type=file]').setInputFiles({name:'experiment.json',mimeType:'application/json',buffer:Buffer.from(typeof content==='string'?content:JSON.stringify(content))});
+}
+// Repeats the file in a new browser profile, as another person would.
+async function repeatElsewhere(browser,page,file){
+ const context=await browser.newContext({baseURL:new URL(page.url()).origin});const other=await context.newPage();
+ await open(other);await openFile(other,file);await other.getByRole('button',{name:'Run it again'}).click();
+ await expect(other.getByRole('heading',{name:'Saved and repeated'})).toBeVisible({timeout:80000});return other;
+}
+const exact='Repeated exactly. Every number is the same as in the file.';
+
+test('35 a single run is saved and repeated exactly',async({page,browser})=>{
+ await open(page);await run(page);const file=await saveFile(page);
+ expect(file.type).toBe('single');expect(file.results.numbers).toHaveLength(1);expect(file.environment.algorithms).toMatch(/^[0-9a-f]{12}$/);
+ const other=await repeatElsewhere(browser,page,file);await expect(other.getByText(exact)).toBeVisible();
+ await other.getByRole('button',{name:'Use its workload and settings'}).click();
+ await builder(other);await expect(other.getByLabel('Random seed')).toHaveValue(String(file.request.seed));
+});
+test('36 a multi-seed experiment and a sensitivity study are repeated exactly',async({page,browser})=>{
+ await open(page);await nav(page,'Multi-seed experiments').click();await page.getByLabel(/Number of seeds/).fill('2');
+ await page.getByRole('button',{name:'Start multi-seed experiment'}).click();
+ await expect(page.getByRole('button',{name:'Save experiment file'})).toBeVisible({timeout:80000});
+ const batch=await saveFile(page);expect(batch.results.numbers).toHaveLength(6);
+ await expect((await repeatElsewhere(browser,page,batch)).getByText(exact)).toBeVisible();
+ await nav(page,'Sensitivity view').click();await page.getByLabel(/Seeds per setting/).fill('5');
+ await page.getByRole('button',{name:'Show the sensitivity'}).click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+ const study=await saveFile(page);expect(study.results.numbers).toHaveLength(90);
+ await expect((await repeatElsewhere(browser,page,study)).getByText(exact)).toBeVisible();
+});
+test('37 a fair comparison with an own algorithm is repeated exactly',async({page,browser})=>{
+ await open(page);await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await nav(page,'Your algorithm').click();
+ await page.getByLabel('Algorithm script').fill("const name='Lucky';const settings=[{label:'few',n:5},{label:'many',n:40}];function schedule(p,tools,s){let best,f=Infinity;for(let i=0;i<s.n;i++){const x=tools.allowedVms.map(v=>v[tools.randomInt(v.length)]);const y=tools.evaluate(x);if(y<f){f=y;best=x;}}return best;}");
+ await page.getByRole('button',{name:'Check script'}).click();await expect(page.getByText('Lucky works.')).toBeVisible();
+ await nav(page,'Fair comparison').click();await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
+ await page.getByRole('button',{name:'Start fair comparison'}).click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+ await page.reload();await nav(page,'Fair comparison').click();
+ const file=await saveFile(page);expect(file.algorithm.name).toBe('Lucky');expect(file.results.numbers).toHaveLength(4*6+2+20);
+ const other=await repeatElsewhere(browser,page,file);await expect(other.getByText(exact)).toBeVisible();
+ await expect(other.getByRole('table',{name:'Saved and repeated'}).getByRole('row').filter({hasText:'Lucky'}).first()).toContainText('6 of 6');
+ // A repeated run can be stopped.
+ delete file.algorithm;file.request.workload.maxEvaluations=1000000;await openFile(page,file);
+ await page.getByRole('button',{name:'Run it again'}).click();await expect(page.getByText(/Tuning: \d+ of/)).toBeVisible();
+ await page.getByRole('button',{name:'Stop',exact:true}).click();await expect(page.getByRole('alert')).toContainText('The run was stopped.');
+});
+test('38 differences and unsuitable files are explained',async({page,browser})=>{
+ await open(page);await run(page);const file=await saveFile(page);
+ const changed=structuredClone(file);changed.results.numbers[0].fitness+=0.01;
+ let other=await repeatElsewhere(browser,page,changed);
+ await expect(other.getByText('0 of 1 numbers are the same as in the file.')).toBeVisible();await expect(other.getByText(/largest difference in fitness is 0\.010/)).toBeVisible();
+ await expect(other.getByText(/probably changed after it was saved/)).toBeVisible();
+ changed.environment.computer='Some computer';other=await repeatElsewhere(browser,page,changed);
+ await expect(other.getByText(/another kind of computer \(Some computer/)).toBeVisible();
+ const alert=page.getByRole('alert');
+ for(const [content,message] of [['not json','not an experiment file'],['{"tasks":[]}','not an experiment file'],
+  [{...file,version:2},'newer version'],[{...file,results:{}},'damaged or incomplete'],
+  [{...file,request:{...file.request,tasks:[{...file.request.tasks[0],cpuCores:999}]}},'The workload in this file is not valid']]){
+  await openFile(page,content);await expect(alert).toContainText(message);await expect(page.getByRole('button',{name:'Run it again'})).toBeDisabled();
+ }
 });
