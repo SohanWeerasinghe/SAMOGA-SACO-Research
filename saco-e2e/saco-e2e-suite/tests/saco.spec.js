@@ -8,9 +8,9 @@ test('01 overview and backend connectivity',async({page,request})=>{
  await open(page);await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
  const r=await request.get('/api/v1/health');expect(r.ok()).toBeTruthy();expect((await r.json()).status).toBe('UP');
 });
-test('02 all ten navigation destinations',async({page})=>{
+test('02 all eleven navigation destinations',async({page})=>{
  await open(page);
- for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Overview']){
+ for(const label of ['Experiment builder','Results & analysis','Experiment history','Comparison lab','Workload manager','Trace import','Multi-seed experiments','Your algorithm','Fair comparison','Sensitivity view','Overview']){
   await nav(page,label).click();await expect(page.getByRole('heading',{name:label,exact:label!=='Overview'}).first()).toBeVisible().catch(async()=>{
    if(label!=='Overview')throw new Error('Missing heading: '+label);
    await expect(page.getByRole('heading',{name:/Scheduling intelligence/})).toBeVisible();
@@ -328,4 +328,47 @@ test('31 imported trace is saved, loaded and compared',async({page})=>{
  await page.getByRole('button',{name:'Compare the algorithms on it'}).click();
  await expect(page.getByRole('checkbox',{name:/Balance load by VM size/})).toBeChecked();await expect(page.getByText('population 20')).toBeVisible();
  await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+});
+test('32 sensitivity view shows how far every algorithm moves',async({page})=>{
+ await open(page);await nav(page,'Fair comparison').click();await page.getByRole('button',{name:'Load example workload'}).click();
+ await nav(page,'Sensitivity view').click();await page.getByLabel(/Seeds per setting/).fill('5');
+ await expect(page.getByText('90 runs')).toBeVisible();
+ await page.getByRole('button',{name:'Show the sensitivity'}).click();
+ await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+ const rows=page.getByRole('table',{name:'Sensitivity',exact:true}).locator('tbody tr');await expect(rows).toHaveCount(3);
+ for(const row of await rows.all()){
+  const [,best,worst,move]=await row.locator('td').allInnerTexts();
+  expect(Math.abs(parseFloat(worst)-parseFloat(best)-parseFloat(move))).toBeLessThan(0.00016);
+ }
+ const dots=page.getByRole('figure').getByRole('img');await expect(dots).toHaveCount(18);
+ await dots.first().focus();await expect(page.locator('.range-tip')).toContainText('memory 10, mutation spread 0.01');
+ const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV'}).click();
+ const lines=require('fs').readFileSync(await (await download).path(),'utf8').trim().split('\r\n');expect(lines.length).toBe(91);
+ await page.reload();await nav(page,'Sensitivity view').click();await expect(page.getByRole('heading',{name:'Result'})).toBeVisible();
+});
+test('33 sensitivity to the population size',async({page})=>{
+ await open(page);await nav(page,'Sensitivity view').click();
+ await page.getByLabel('What to change').selectOption('POPULATION');await page.getByLabel(/Seeds per setting/).fill('5');
+ await page.getByRole('button',{name:'Show the sensitivity'}).click();
+ await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+ await page.getByText('All settings',{exact:true}).click();
+ await expect(page.getByRole('table',{name:'All settings'}).locator('tbody tr')).toHaveCount(15);
+});
+test('34 sensitivity of an own algorithm, stopping and wrong input',async({page})=>{
+ await writeScript(page,"const name='Two ways';const settings=[{label:'first',v:0},{label:'random',v:1}];function schedule(p,tools,s){return tools.allowedVms.map(v=>v[s.v?tools.randomInt(v.length):0]);}");
+ await expect(page.getByText('Two ways works.')).toBeVisible();
+ await nav(page,'Sensitivity view').click();await page.getByLabel(/Seeds per setting/).fill('5');
+ await page.getByRole('button',{name:'Show the sensitivity'}).click();
+ const table=page.getByRole('table',{name:'Sensitivity',exact:true});
+ await expect(table.getByRole('row').filter({hasText:'Two ways'})).toBeVisible({timeout:80000});
+ await expect(page.getByText('Two ways has 2 settings and the GAs have 6.')).toBeVisible();
+ await writeScript(page,"const name='One way';function schedule(p,tools){return tools.allowedVms.map(v=>v[0]);}");
+ await expect(page.getByText('One way works.')).toBeVisible();
+ await nav(page,'Sensitivity view').click();await page.getByLabel(/Seeds per setting/).fill('5');
+ await page.getByRole('button',{name:'Show the sensitivity'}).click();
+ await expect(page.getByText('One way was left out')).toBeVisible();await expect(table.locator('tbody tr')).toHaveCount(3,{timeout:80000});
+ await page.getByLabel(/Seeds per setting/).fill('2');await page.getByRole('button',{name:'Show the sensitivity'}).click();
+ await expect(page.getByRole('alert')).toContainText('from 5 to 60');
+ await page.getByLabel(/Seeds per setting/).fill('60');await page.getByRole('button',{name:'Show the sensitivity'}).click();
+ await page.getByRole('button',{name:'Stop',exact:true}).click();await expect(page.getByText('The study was stopped.')).toBeVisible();
 });

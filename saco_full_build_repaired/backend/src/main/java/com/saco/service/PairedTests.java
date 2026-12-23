@@ -2,6 +2,7 @@ package com.saco.service;
 
 import org.apache.commons.math3.special.Beta;
 import org.apache.commons.math3.special.Erf;
+import org.apache.commons.math3.special.Gamma;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -75,6 +76,32 @@ public final class PairedTests {
         double sigma = Math.sqrt(n * (n + 1) * (2 * n + 1) / 24.0);
         double z = Math.abs(wPlus - mu) / sigma;
         return z == 0 ? 1 : Erf.erfc(z / Math.sqrt(2));
+    }
+
+    /**
+     * p-value of the Friedman test: do the settings differ at all? Takes the
+     * results of one setting per row, with the seeds in the same order.
+     */
+    public static double friedman(double[][] settings) {
+        int k = settings.length, n = settings[0].length;
+        double[] rankSums = new double[k];
+        double tied = 0;
+        for (int seed = 0; seed < n; seed++)
+            for (int i = 0; i < k; i++) {
+                int smaller = 0, equal = 0;
+                for (double[] other : settings) {
+                    double d = other[seed] - settings[i][seed];
+                    if (Math.abs(d) < 1e-12) equal++;
+                    else if (d < 0) smaller++;
+                }
+                rankSums[i] += smaller + (equal + 1) / 2.0;
+                tied += equal * equal - 1;   // adds up to t^3 - t for a group of t
+            }
+        double correction = 1 - tied / ((double) n * k * (k * k - 1));
+        if (correction <= 0) return 1;       // every setting gave the same result
+        double squares = Arrays.stream(rankSums).map(r -> r * r).sum();
+        double chi2 = (12 * squares / (n * k * (k + 1.0)) - 3.0 * n * (k + 1)) / correction;
+        return Gamma.regularizedGammaQ((k - 1) / 2.0, Math.max(0, chi2) / 2);
     }
 
     /** Holm correction for testing several pairs at once. */

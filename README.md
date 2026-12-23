@@ -24,7 +24,8 @@ It has two parts:
   page tunes the three GA modes equally, tests them on the same seeds and runs
   significance tests. A user's own algorithm, written as a short script, can be
   added to that comparison. The Trace import page turns the public Alibaba 2018,
-  Google 2011 and Azure 2020 traces into workloads. The dissertation results come
+  Google 2011 and Azure 2020 traces into workloads. The Sensitivity view shows how
+  much each result moves when the settings change. The dissertation results come
   from running SAMOGA directly, not through SACO.
 
 ## Repository layout

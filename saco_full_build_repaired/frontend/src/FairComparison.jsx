@@ -1,11 +1,11 @@
 import {useEffect, useRef, useState} from 'react';
+import {downloadRows, useBackgroundJob} from './backgroundJob.js';
 import {parseWorkloadCSV, validateWorkload} from './WorkloadManager.jsx';
 import {openSandbox, runForComparison} from './your-algorithm/sandbox.js';
 import {readAlgorithm} from './your-algorithm/storage.js';
 import exampleTasks from './example-workload/tasks.csv?raw';
 import exampleVms from './example-workload/vms.csv?raw';
 
-const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const STORAGE_KEY = 'saco.fair-comparison.v1';
 const SETTINGS = 18;    // 6 settings for each of the 3 built-in algorithms
 const ALGORITHMS = 3;
@@ -23,38 +23,6 @@ const fmt = (value, digits = 4) =>
 
 const fmtP = value => value < 0.001 ? '< 0.001' : value.toFixed(3);
 
-async function api(path, options) {
-  const response = await fetch(`${API}/comparisons${path}`, options);
-  const text = await response.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
-
-  if (!response.ok) {
-    const error = new Error(
-      data?.error || data?.message || `The backend answered with HTTP ${response.status}.`
-    );
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-
-function readSaved() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function save(status) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(status));
-  } catch {
-    // The result still shows; it just will not survive a reload.
-  }
-}
-
 function downloadCSV(result) {
   const rows = [['algorithm', 'setting', 'seed', 'fitness', 'makespan_seconds']];
 
@@ -67,15 +35,7 @@ function downloadCSV(result) {
     rows.push([b.name, '', '', b.fitness, b.makespan]);
   }
 
-  const csv = rows
-    .map(row => row.map(v => `"${String(v).replaceAll('"', '""')}"`).join(','))
-    .join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'saco-fair-comparison.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadRows(rows, 'saco-fair-comparison.csv');
 }
 
 function Results({result}) {
@@ -178,7 +138,8 @@ export default function FairComparison({
 }) {
   const [tuningSeeds, setTuningSeeds] = useState(10);
   const [testSeeds, setTestSeeds] = useState(30);
-  const [status, setStatus] = useState(readSaved);
+  const job = useBackgroundJob('/comparisons', STORAGE_KEY, 'comparison');
+  const {status, error, setError} = job;
   const [starting, setStarting] = useState(false);
   const [yours] = useState(readAlgorithm);
   const [includeYours, setIncludeYours] = useState(true);
@@ -186,40 +147,9 @@ export default function FairComparison({
   const sandbox = useRef(null);
   const resultRef = useRef(null);
   const withYours = includeYours && !!yours?.name;
-  const [error, setError] = useState('');
 
-  const running = starting || status?.status === 'RUNNING';
-  const id = status?.status === 'RUNNING' ? status.id : null;
+  const running = starting || job.running;
   const totalRuns = SETTINGS * Number(tuningSeeds) + ALGORITHMS * Number(testSeeds);
-
-  useEffect(() => {
-    if (!id) return;
-    let active = true, timer;
-
-    async function poll() {
-      try {
-        const next = await api(`/${encodeURIComponent(id)}`);
-        if (!active) return;
-        setStatus(next);
-        save(next);
-        if (next.status === 'RUNNING') timer = setTimeout(poll, 700);
-      } catch (e) {
-        if (!active) return;
-        if (e.status === 404) {
-          // The backend was restarted, so this comparison is gone.
-          setStatus(null);
-          save(null);
-          setError('The backend was restarted, so the running comparison was lost. Start it again.');
-        } else {
-          setError(e.message);
-          timer = setTimeout(poll, 3000);
-        }
-      }
-    }
-
-    poll();
-    return () => { active = false; clearTimeout(timer); };
-  }, [id]);
 
   // Leaving the page stops a script that is still running.
   useEffect(() => () => sandbox.current?.close(), []);
@@ -260,27 +190,18 @@ export default function FairComparison({
       return;
     }
     setError('');
-    setStatus(null);   // an old result must not look like the new one
+    job.clear();   // an old result must not look like the new one
     setStarting(true);
     try {
       const custom = withYours ? await runYours() : null;
-      const started = await api('', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          workload: request,
-          tuningSeedStart: TUNING_SEED_START,
-          tuningSeeds: Number(tuningSeeds),
-          testSeedStart: TEST_SEED_START,
-          testSeeds: Number(testSeeds),
-          custom
-        })
-      });
-      const next = {
-        id: started.id, status: 'RUNNING', phase: 'Waiting', completedRuns: 0, totalRuns
-      };
-      setStatus(next);
-      save(next);
+      await job.start({
+        workload: request,
+        tuningSeedStart: TUNING_SEED_START,
+        tuningSeeds: Number(tuningSeeds),
+        testSeedStart: TEST_SEED_START,
+        testSeeds: Number(testSeeds),
+        custom
+      }, totalRuns);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -305,16 +226,9 @@ export default function FairComparison({
     }
   }
 
-  async function stop() {
-    if (sandbox.current) {
-      sandbox.current.close();
-      return;
-    }
-    try {
-      await api(`/${encodeURIComponent(id)}`, {method: 'DELETE'});
-    } catch (e) {
-      setError(e.message);
-    }
+  function stop() {
+    if (sandbox.current) sandbox.current.close();
+    else job.stop();
   }
 
   return <>
@@ -376,7 +290,7 @@ export default function FairComparison({
         <button className="btn btn-primary" disabled={running || disabled} onClick={start}>
           {running ? 'Comparison running…' : 'Start fair comparison'}
         </button>
-        {(id || scriptProgress) && <button className="btn btn-secondary" onClick={stop}>Stop</button>}
+        {(job.running || scriptProgress) && <button className="btn btn-secondary" onClick={stop}>Stop</button>}
       </div>
 
       {scriptProgress && <div className="fair-progress" role="status">
@@ -395,7 +309,7 @@ export default function FairComparison({
         {error || `The comparison failed: ${status.error}`}
       </div>}
 
-    <div ref={resultRef}>
+    <div ref={resultRef} className="result-stack">
       {status?.status === 'COMPLETE' && <Results result={status.result}/>}
     </div>
   </>;

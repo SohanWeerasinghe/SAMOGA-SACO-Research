@@ -110,3 +110,25 @@
 .trace-origin { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700;
   white-space: nowrap; background: #ecf9f3; color: #176a4d; }
 .trace-origin.is-generated { background: #fff8e9; color: #94651e; }
+.range-chart { margin: 4px 0 24px; }
+.range-chart figcaption { margin-top: 10px; }
+.range-key { display: flex; gap: 20px; margin-bottom: 8px; color: #52617a; font-size: 12px; }
+.range-key span { display: inline-flex; align-items: center; gap: 7px; }
+.range-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 105px; gap: 18px; align-items: center; min-height: 46px; color: #2a3c55; font-size: 13px; }
+.range-track { position: relative; height: 46px; border-bottom: 1px solid #edf1f6; }
+.range-line { position: absolute; top: 22px; height: 2px; background: #8ea6ee; }
+.range-dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: #8ea6ee; box-shadow: 0 0 0 2px #fff; }
+.range-dot.is-best { background: #2346b5; width: 12px; height: 12px; }
+.range-target { position: absolute; top: 11px; width: 24px; height: 24px; margin-left: -12px; display: grid; place-items: center; border-radius: 50%; }
+.range-tip { position: absolute; bottom: 24px; left: 12px; padding: 7px 10px; border-radius: 8px; background: #17263a; color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.range-tip.is-left { left: auto; right: 12px; }
+.range-tip b { margin-right: 8px; }
+.range-value { font-variant-numeric: tabular-nums; }
+.range-axis, .range-axis .range-track { min-height: 22px; height: 22px; border: 0; }
+.range-axis .range-track span { position: absolute; top: 4px; transform: translateX(-50%); color: #65748a; font-size: 11px; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .range-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding-top: 8px; }
+  .range-row .range-track { grid-column: 1 / -1; grid-row: 2; margin: 0 14px; }
+  .range-row .range-value { grid-column: 2; grid-row: 1; }
+}
+.result-stack { display: grid; gap: 25px; }

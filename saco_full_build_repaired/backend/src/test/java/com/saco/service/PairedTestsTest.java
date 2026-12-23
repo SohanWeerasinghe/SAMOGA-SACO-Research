@@ -61,4 +61,13 @@ class PairedTestsTest {
         // All five differences have the same sign: p = 2 / 2^5.
         assertEquals(0.0625, PairedTests.wilcoxon(new double[] {-1, -2, -3, -4, -5}), 1e-12);
     }
+
+    @Test
+    void friedmanMatchesScipy() {
+        // scipy.stats.friedmanchisquare on the same numbers; one seed has a tie.
+        double[][] settings = {{1.2, 2.5, 3.1, 0.7, 2.2, 1.9}, {1.5, 2.4, 3.6, 0.9, 2.2, 2.5},
+                {0.8, 2.9, 3.9, 1.4, 2.8, 2.6}};
+        assertEquals(0.08388899270179828, PairedTests.friedman(settings), 1e-9);
+        assertEquals(1, PairedTests.friedman(new double[3][8]));
+    }
 }

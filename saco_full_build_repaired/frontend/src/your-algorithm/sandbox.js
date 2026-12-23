@@ -108,36 +108,52 @@ export async function tryScript(script, request) {
   }
 }
 
+async function runSeeds(sandbox, script, request, setting, seeds, onRun) {
+  const runs = [];
+  for (const seed of seeds) {
+    const result = await sandbox.run({
+      script, problem: problemOf(request), seed, setting, budget: request.maxEvaluations
+    });
+    runs.push({seed, ...result});
+    onRun();
+  }
+  return runs;
+}
+
 /**
  * Tunes and tests a script the same way as the built-in algorithms. Returns the
  * schedules, which the backend scores again.
  */
 export async function runForComparison(sandbox, {script, name}, request, tuningSeeds, testSeeds, onProgress) {
-  const problem = problemOf(request);
   const {settings: labels} = await sandbox.load(script);
   const total = labels.length * tuningSeeds.length + testSeeds.length;
   let completed = 0;
-
-  async function runSeeds(setting, seeds) {
-    const runs = [];
-    for (const seed of seeds) {
-      const result = await sandbox.run({
-        script, problem, seed, setting, budget: request.maxEvaluations
-      });
-      runs.push({seed, ...result});
-      onProgress(++completed, total);
-    }
-    return runs;
-  }
+  const onRun = () => onProgress(++completed, total);
 
   const mean = runs => runs.reduce((sum, r) => sum + r.fitness, 0) / runs.length;
   const settings = [];
   for (let i = 0; i < labels.length; i++) {
-    settings.push({label: labels[i], runs: await runSeeds(i, tuningSeeds)});
+    settings.push({
+      label: labels[i], runs: await runSeeds(sandbox, script, request, i, tuningSeeds, onRun)
+    });
   }
   let chosen = 0;
   settings.forEach((s, i) => {
     if (mean(s.runs) < mean(settings[chosen].runs)) chosen = i;
   });
-  return {name, settings, chosen, testRuns: await runSeeds(chosen, testSeeds)};
+  const testRuns = await runSeeds(sandbox, script, request, chosen, testSeeds, onRun);
+  return {name, settings, chosen, testRuns};
+}
+
+/** Runs a script with each of its settings. Null when it has only one. */
+export async function runEverySetting(sandbox, {script, name}, request, seeds, onProgress) {
+  const {settings: labels} = await sandbox.load(script);
+  if (labels.length < 2) return null;
+  let completed = 0;
+  const onRun = () => onProgress(++completed, labels.length * seeds.length);
+  const settings = [];
+  for (let i = 0; i < labels.length; i++) {
+    settings.push({label: labels[i], runs: await runSeeds(sandbox, script, request, i, seeds, onRun)});
+  }
+  return {name, settings};
 }

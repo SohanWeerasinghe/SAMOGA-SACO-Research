@@ -44,6 +44,7 @@ Tests: `cd backend && mvn test`.
 | POST | /api/v1/comparisons | Start a fair comparison of the three GA modes, and optionally your own algorithm |
 | GET  | /api/v1/comparisons/{id} | Its progress and result |
 | DELETE | /api/v1/comparisons/{id} | Stop it |
+| POST | /api/v1/sensitivity | Start a sensitivity study. Progress, result and stop work as for comparisons |
 | POST | /api/v1/tasks/batch | Queue tasks |
 | POST | /api/v1/cluster/nodes | Register a node |
 | GET  | /api/v1/cluster/state | Cluster snapshot |

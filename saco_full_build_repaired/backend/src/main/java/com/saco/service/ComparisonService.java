@@ -5,17 +5,17 @@ import com.saco.model.ComparisonModels.*;
 import com.saco.model.Models.OptimizeRequest;
 import com.saco.model.Models.TaskPayload;
 import com.saco.model.Models.VmPayload;
+import com.saco.service.JobQueue.Job;
 import com.samoga.benchmark.CapacityBaselines;
 import com.samoga.encoder.DecimalEncoder;
 import com.samoga.engine.MultiResourceObjective;
 import com.samoga.engine.SamogaEngine;
 import com.samoga.engine.SamogaEngine.AlgorithmMode;
-import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import java.util.stream.LongStream;
 
@@ -35,9 +35,8 @@ import java.util.stream.LongStream;
 public class ComparisonService {
 
     private static final double SIGNIFICANCE = 0.05;
-    private static final int KEPT_JOBS = 20;
-    private static final int MAX_SETTINGS = 6;
-    private static final String CUSTOM = "CUSTOM";
+    static final int MAX_SETTINGS = 6;
+    static final String CUSTOM = "CUSTOM";
 
     /** One value of an algorithm's own parameters. */
     record Setting(String label, Consumer<SamogaEngine.Config> apply) { }
@@ -75,28 +74,10 @@ public class ComparisonService {
         return out;
     }
 
-    private static class Job {
-        final String id = "cmp-" + UUID.randomUUID().toString().substring(0, 8);
-        final AtomicInteger completed = new AtomicInteger();
-        int total;
-        volatile String status = "RUNNING";
-        volatile String phase = "Waiting";
-        volatile String error;
-        volatile boolean stop;
-        volatile ComparisonResult result;
-    }
+    private final JobQueue jobs;
 
-    private final Map<String, Job> jobs = Collections.synchronizedMap(new LinkedHashMap<>());
-
-    // Comparisons run one after another; the runs inside one share the workers.
-    private final ExecutorService queue = Executors.newSingleThreadExecutor();
-    private final ExecutorService workers = Executors.newFixedThreadPool(
-            Math.max(1, Runtime.getRuntime().availableProcessors() - 1));
-
-    @PreDestroy
-    void shutdown() {
-        queue.shutdownNow();
-        workers.shutdownNow();
+    public ComparisonService(JobQueue jobs) {
+        this.jobs = jobs;
     }
 
     // Public API
@@ -106,60 +87,35 @@ public class ComparisonService {
         boolean[][] eligible = req.workload.capacityAware
                 ? CapacitySupport.eligibility(req.workload) : null;
         if (req.custom != null) validateCustom(req, eligible);
-        Job job = new Job();
         int settings = ALGORITHMS.stream().mapToInt(a -> a.settings().size()).sum();
-        job.total = settings * req.tuningSeeds + ALGORITHMS.size() * req.testSeeds;
-        synchronized (jobs) {
-            jobs.put(job.id, job);
-            Iterator<Job> oldest = jobs.values().iterator();
-            while (jobs.size() > KEPT_JOBS && oldest.hasNext())
-                if (!"RUNNING".equals(oldest.next().status)) oldest.remove();
-        }
-        queue.submit(() -> {
-            try {
-                job.result = compare(req, eligible, job);
-                job.phase = "Finished";
-                job.status = "COMPLETE";
-            } catch (CancellationException e) {
-                job.status = "STOPPED";
-            } catch (Exception e) {
-                job.stop = true;   // skip the runs still waiting
-                job.error = e.getMessage() == null ? e.toString() : e.getMessage();
-                job.status = "FAILED";
-            }
-        });
-        return job.id;
+        return jobs.submit(ComparisonResult.class,
+                settings * req.tuningSeeds + ALGORITHMS.size() * req.testSeeds,
+                job -> compare(req, eligible, job));
     }
 
     /** Null when the id is unknown. */
     public ComparisonStatus status(String id) {
-        Job job = jobs.get(id);
+        Job<ComparisonResult> job = jobs.find(id, ComparisonResult.class);
         if (job == null) return null;
         ComparisonStatus out = new ComparisonStatus();
-        out.id = job.id;
-        out.status = job.status;
-        out.phase = job.phase;
-        out.completedRuns = job.completed.get();
-        out.totalRuns = job.total;
-        out.error = job.error;
-        out.result = "COMPLETE".equals(out.status) ? job.result : null;
+        out.result = job.report(out);
         return out;
     }
 
     public boolean stop(String id) {
-        Job job = jobs.get(id);
-        if (job == null) return false;
-        job.stop = true;
-        return true;
+        return jobs.stop(id, ComparisonResult.class);
     }
 
-    private static void validate(ComparisonRequest req) {
-        OptimizeRequest w = req.workload;
+    static void validateBudget(OptimizeRequest w) {
         if (w.maxEvaluations <= 0)
             throw new IllegalArgumentException(
                     "A positive maxEvaluations is required so that every run gets the same budget");
         if (w.populationSize < 2)
             throw new IllegalArgumentException("populationSize must be at least 2");
+    }
+
+    private static void validate(ComparisonRequest req) {
+        validateBudget(req.workload);
         if (req.tuningSeeds < 2 || req.tuningSeeds > 30)
             throw new IllegalArgumentException("tuningSeeds must be between 2 and 30");
         if (req.testSeeds < 5 || req.testSeeds > 60)
@@ -173,32 +129,35 @@ public class ComparisonService {
 
     private static void validateCustom(ComparisonRequest req, boolean[][] eligible) {
         CustomAlgorithm c = req.custom;
+        validateCustomSettings(req.workload, eligible, c, seeds(req.tuningSeedStart, req.tuningSeeds));
+        if (c.chosen < 0 || c.chosen >= c.settings.size())
+            throw new IllegalArgumentException("The chosen setting does not exist");
+        validateRuns(req.workload, eligible, c.name, c.testRuns, seeds(req.testSeedStart, req.testSeeds));
+    }
+
+    static void validateCustomSettings(OptimizeRequest w, boolean[][] eligible,
+                                       CustomAlgorithm c, List<Long> seeds) {
         if (c.name == null || c.name.isBlank() || c.name.length() > 60)
             throw new IllegalArgumentException("Your algorithm needs a name of up to 60 characters");
         if (ALGORITHMS.stream().anyMatch(a -> a.name().equalsIgnoreCase(c.name.trim())))
             throw new IllegalArgumentException("Give your algorithm a name of its own, not " + c.name);
         if (c.settings == null || c.settings.isEmpty() || c.settings.size() > MAX_SETTINGS)
             throw new IllegalArgumentException("Your algorithm needs 1 to " + MAX_SETTINGS + " settings");
-        if (c.chosen < 0 || c.chosen >= c.settings.size())
-            throw new IllegalArgumentException("The chosen setting does not exist");
-        for (CustomSetting s : c.settings)
-            validateRuns(req, eligible, s.runs, seeds(req.tuningSeedStart, req.tuningSeeds));
-        validateRuns(req, eligible, c.testRuns, seeds(req.testSeedStart, req.testSeeds));
+        for (CustomSetting s : c.settings) validateRuns(w, eligible, c.name, s.runs, seeds);
     }
 
-    private static void validateRuns(ComparisonRequest req, boolean[][] eligible,
+    private static void validateRuns(OptimizeRequest w, boolean[][] eligible, String name,
                                      List<CustomRun> runs, List<Long> seeds) {
-        String name = req.custom.name;
         if (runs == null || !runs.stream().map(r -> r.seed).toList().equals(seeds))
             throw new IllegalArgumentException(name + " was not run on the same seeds as the others");
-        int tasks = req.workload.tasks.size(), vms = req.workload.vms.size();
+        int tasks = w.tasks.size(), vms = w.vms.size();
         for (CustomRun run : runs) {
             if (run.schedule == null || run.schedule.length != tasks)
                 throw new IllegalArgumentException(name + " did not place every task");
             for (int vm : run.schedule)
                 if (vm < 0 || vm >= vms)
                     throw new IllegalArgumentException(name + " used a VM that does not exist");
-            if (run.evaluations < 0 || run.evaluations > req.workload.maxEvaluations)
+            if (run.evaluations < 0 || run.evaluations > w.maxEvaluations)
                 throw new IllegalArgumentException(name + " used more evaluations than allowed");
             checkCapacity(run.schedule, eligible, name);
         }
@@ -206,7 +165,8 @@ public class ComparisonService {
 
     // Comparison
 
-    private ComparisonResult compare(ComparisonRequest req, boolean[][] eligible, Job job)
+    private ComparisonResult compare(ComparisonRequest req, boolean[][] eligible,
+                                     Job<ComparisonResult> job)
             throws Exception {
         long start = System.currentTimeMillis();
         OptimizeRequest w = req.workload;
@@ -229,7 +189,7 @@ public class ComparisonService {
         Map<Setting, List<Future<Run>>> tuningRuns = new LinkedHashMap<>();
         for (Algorithm a : ALGORITHMS)
             for (Setting s : a.settings())
-                tuningRuns.put(s, startRuns(w, eligible, a, s, tuningSeeds, job));
+                tuningRuns.put(s, startRuns(jobs, job, w, eligible, a, s, tuningSeeds));
         for (Algorithm a : ALGORITHMS) {
             TuningResult best = null;
             for (Setting s : a.settings()) {
@@ -249,7 +209,7 @@ public class ComparisonService {
         job.phase = "Testing";
         Map<Algorithm, List<Future<Run>>> testRuns = new LinkedHashMap<>();
         for (Algorithm a : ALGORITHMS)
-            testRuns.put(a, startRuns(w, eligible, a, chosen.get(a), testSeeds, job));
+            testRuns.put(a, startRuns(jobs, job, w, eligible, a, chosen.get(a), testSeeds));
         for (Algorithm a : ALGORITHMS) {
             result.algorithms.add(summarize(a.key(), a.name(), chosen.get(a).label(),
                     collect(testRuns.get(a))));
@@ -308,7 +268,7 @@ public class ComparisonService {
     }
 
     /** Scores the schedules here, so every algorithm is judged by the same code. */
-    private static List<Run> score(OptimizeRequest w, String name, List<CustomRun> runs) {
+    static List<Run> score(OptimizeRequest w, String name, List<CustomRun> runs) {
         MultiResourceObjective objective = SamogaOrchestrationService.buildObjective(w);
         List<Run> out = new ArrayList<>();
         for (CustomRun r : runs) {
@@ -324,28 +284,22 @@ public class ComparisonService {
         return out;
     }
 
-    private static List<Long> seeds(long start, int count) {
+    static List<Long> seeds(long start, int count) {
         return LongStream.range(start, start + count).boxed().toList();
     }
 
-    private static double[] fitness(List<Run> runs) {
+    static double[] fitness(List<Run> runs) {
         return runs.stream().mapToDouble(r -> r.fitness).toArray();
     }
 
-    private List<Future<Run>> startRuns(OptimizeRequest w, boolean[][] eligible, Algorithm a,
-                                        Setting s, List<Long> seeds, Job job) {
+    static List<Future<Run>> startRuns(JobQueue jobs, Job<?> job, OptimizeRequest w,
+                                       boolean[][] eligible, Algorithm a, Setting s, List<Long> seeds) {
         List<Future<Run>> out = new ArrayList<>();
-        for (long seed : seeds)
-            out.add(workers.submit(() -> {
-                if (job.stop) throw new CancellationException();
-                Run run = runOnce(w, eligible, a, s, seed);
-                job.completed.incrementAndGet();
-                return run;
-            }));
+        for (long seed : seeds) out.add(jobs.startRun(job, () -> runOnce(w, eligible, a, s, seed)));
         return out;
     }
 
-    private static List<Run> collect(List<Future<Run>> runs) throws Exception {
+    static List<Run> collect(List<Future<Run>> runs) throws Exception {
         List<Run> out = new ArrayList<>();
         try {
             for (Future<Run> run : runs) out.add(run.get());
@@ -474,7 +428,7 @@ public class ComparisonService {
     }
 
     /** "A", "A and B" or "A, B and C". */
-    private static String list(List<String> names) {
+    static String list(List<String> names) {
         int last = names.size() - 1;
         return last == 0 ? names.get(0)
                 : String.join(", ", names.subList(0, last)) + " and " + names.get(last);

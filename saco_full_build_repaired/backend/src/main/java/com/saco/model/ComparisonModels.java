@@ -39,14 +39,18 @@ public class ComparisonModels {
         public long evaluations;
     }
 
-    /** GET /api/v1/comparisons/{id} */
-    public static class ComparisonStatus {
+    /** Progress of a comparison or a sensitivity study. */
+    public static class JobStatus {
         public String id;
         public String status;   // RUNNING | COMPLETE | FAILED | STOPPED
-        public String phase;    // Tuning | Testing | Finished
+        public String phase;    // for example Tuning, Testing or Finished
         public int completedRuns;
         public int totalRuns;
         public String error;
+    }
+
+    /** GET /api/v1/comparisons/{id} */
+    public static class ComparisonStatus extends JobStatus {
         public ComparisonResult result;
     }
 

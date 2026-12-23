@@ -17,7 +17,7 @@ For screenshots/traces of failures: `npx playwright show-report`. Results are wr
 
 ## Scope
 
-31 browser tests covering navigation, experiment setup, API error messages, job
+34 browser tests covering navigation, experiment setup, API error messages, job
 submission, the results page and its seven charts, SVG export, workload CSV
 import, trace import with made-up rows, browser storage, a one-seed run of all three algorithms, mobile layout,
 keyboard landmarks and endpoint availability.

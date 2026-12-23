@@ -24,7 +24,7 @@ class ComparisonApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
 
-    private static ComparisonRequest request() {
+    static ComparisonRequest request() {
         OptimizeRequest w = new OptimizeRequest();
         w.tasks = new ArrayList<>();
         w.vms = new ArrayList<>();
@@ -159,7 +159,7 @@ class ComparisonApiTest {
 
     // The last VM has 3000 of the 10000 MIPS, so the makespan is 10/3 of the reference.
     // With all load on one of 5 VMs every load CV is 2 and Jain fairness is 1/5.
-    private static final double LAST_VM_FITNESS =
+    static final double LAST_VM_FITNESS =
             0.4 * (10000.0 / 3000) + (0.2 + 0.15 + 0.15) * 2 + 0.1 * (1 - 0.2);
 
     private static CustomSetting setting(String label, CustomRun run, long start, int count) {

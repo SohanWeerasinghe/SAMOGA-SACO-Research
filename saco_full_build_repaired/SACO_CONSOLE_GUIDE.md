@@ -47,6 +47,16 @@ Switch on Balance load by VM size to score schedules the way the Alibaba experim
 
 Round-Robin and Min-Min are shown for reference. They have no randomness and nothing to tune, so they are not part of the tests. Tuning uses the same workload as the test, only with different seeds, and the crossover rate is not tuned.
 
+## Sensitivity view
+Open Sensitivity view and click Show the sensitivity. Every algorithm runs with several settings on the same seeds. The page shows how far its mean fitness moves between the best and the worst setting.
+
+* Each algorithm's own settings: the 6 settings, seeds (from 101) and budget of the tuning step in the Fair comparison, so both pages give the same numbers. Your own algorithm is included when it has at least two settings.
+* Population size: 10, 20, 40, 80 and 160 for all three GAs, with the same number of evaluations. The other parameters stay at their defaults.
+
+Average loss is what a randomly picked setting costs on average compared with the best one. "Do the settings matter?" is a Friedman test over the seeds, Holm-corrected. An algorithm is called clearly less sensitive than another only if that holds in at least 97.5% of 2,000 repeated draws of the seeds.
+
+The size of the move depends on which settings are tried, and the algorithms have different parameters. Report the settings together with the numbers. A small move does not mean the best result.
+
 ## Your own algorithm
 Open Your algorithm to write or upload a short JavaScript scheduler. Three examples are included. Click Check script to try it on the current workload, then Compare it. That opens the Fair comparison page and starts a comparison with your algorithm included. The result appears there.
 
