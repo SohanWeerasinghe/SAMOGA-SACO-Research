@@ -315,6 +315,7 @@ setHistory(h=>[record,...h.filter(x=>x.jobId!==jobId)]);setBusy(false);setPage('
       maxEvaluations:r.maxEvaluations,
       weights:r.weights,
       capacityAware:r.capacityAware,
+      balanceByVmSize:!!r.balanceByVmSize,
       noiseLevel:r.noiseLevel,
       measureRsi:r.measureRsi
     });

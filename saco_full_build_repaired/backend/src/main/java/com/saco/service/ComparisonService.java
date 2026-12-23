@@ -182,6 +182,7 @@ public class ComparisonService {
         result.populationSize = w.populationSize;
         result.evaluationsPerRun = w.maxEvaluations;
         result.capacityAware = w.capacityAware;
+        result.balanceByVmSize = w.balanceByVmSize;
         result.tuningSeeds = tuningSeeds;
         result.testSeeds = testSeeds;
 

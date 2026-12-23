@@ -40,6 +40,7 @@ public class ComparisonModels {
         public int populationSize;
         public long evaluationsPerRun;
         public boolean capacityAware;
+        public boolean balanceByVmSize;
         public List<Long> tuningSeeds;
         public List<Long> testSeeds;
         public long runtimeMs;

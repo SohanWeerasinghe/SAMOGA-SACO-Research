@@ -127,6 +127,20 @@ class ComparisonApiTest {
     }
 
     @Test
+    void loadCanBeBalancedByVmSize() throws Exception {
+        ComparisonRequest req = request();
+        for (int j = 0; j < 5; j++) req.workload.vms.get(j).ramMb = 4096 * (j + 1);
+        ComparisonResult raw = finish(start(req)).result;
+        req.workload.balanceByVmSize = true;
+        ComparisonResult bySize = finish(start(req)).result;
+        assertFalse(raw.balanceByVmSize);
+        assertTrue(bySize.balanceByVmSize);
+        // Round-Robin builds the same schedule both times; only its score changes.
+        assertEquals(raw.baselines.get(0).makespan, bySize.baselines.get(0).makespan);
+        assertNotEquals(raw.baselines.get(0).fitness, bySize.baselines.get(0).fitness);
+    }
+
+    @Test
     void canBeStopped() throws Exception {
         ComparisonRequest req = request();
         req.workload.maxEvaluations = 200000;

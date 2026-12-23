@@ -147,8 +147,10 @@ test('19 fair comparison tunes, tests and reports a verdict',async({page})=>{
  await expect(page.getByText('50 tasks · 10 VMs')).toBeVisible();
  await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('6');
  await expect(page.getByText('54 runs')).toBeVisible();
+ await page.getByRole('checkbox',{name:/Balance load by VM size/}).check();
  await page.getByRole('button',{name:'Start fair comparison'}).click();
  await expect(page.getByRole('heading',{name:'Result'})).toBeVisible({timeout:80000});
+ await expect(page.getByText('Load balanced by VM size.')).toBeVisible();
  const results=page.getByRole('table',{name:'Test results'});
  for(const name of ['SHADE','Fixed GA','Fitness-adaptive GA','Round-Robin','Min-Min'])await expect(results.getByRole('cell',{name,exact:true})).toBeVisible();
  await expect(page.getByRole('table',{name:'Significance tests'}).locator('tbody tr')).toHaveCount(3);

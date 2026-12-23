@@ -156,7 +156,8 @@ public class SamogaOrchestrationService {
                 .setTaskStorageMb(taskStorageMb).setTaskBwMbps(taskBwMbps)
                 .setTaskLength(taskLength)
                 .setVmMips(vmMips).setVmRamMb(vmRamMb)
-                .setVmStorageMb(vmStorageMb).setVmBwMbps(vmBwMbps);
+                .setVmStorageMb(vmStorageMb).setVmBwMbps(vmBwMbps)
+                .setCapacityNormalizedBalance(req.balanceByVmSize);
 
         // Apply the requested research objective weights.
         if (req.weights != null) {

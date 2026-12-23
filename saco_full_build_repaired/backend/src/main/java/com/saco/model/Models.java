@@ -45,6 +45,8 @@ public class Models {
         public double noiseLevel     = 0.10;
         public boolean measureRsi    = true;
         public boolean capacityAware = false;
+        /** Balance RAM, storage and bandwidth load relative to each VM's size. */
+        public boolean balanceByVmSize = false;
         public Long seed = null; // optional reproducible optimizer run
         public String mode = "async"; // "sync" | "async"
 

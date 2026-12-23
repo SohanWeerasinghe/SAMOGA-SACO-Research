@@ -26,6 +26,8 @@ Open Fair comparison and click Load example workload (50 tasks, 10 VMs), or use 
 2. Test: the chosen settings run on separate test seeds (from 1), the same for every algorithm. Every run uses exactly the same number of evaluations.
 3. Statistics: paired t-test and Wilcoxon signed-rank test for each pair, Holm-corrected. A difference counts as clear only when both are below 0.05.
 
+Switch on Balance load by VM size to score schedules the way the Alibaba experiments do.
+
 Round-Robin and Min-Min are shown for reference. They have no randomness and nothing to tune, so they are not part of the tests. Tuning uses the same workload as the test, only with different seeds, and the crossover rate is not tuned.
 
 ## All checks

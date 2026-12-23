@@ -189,9 +189,10 @@ These are design choices, not measurements, and are stated in the dissertation:
 * SACO's `libs/samoga-framework-1.0.0.jar` is built from the current
   `samoga_fixed_repaired/` source. After changing SAMOGA, rebuild it and copy its
   jar into `saco_full_build_repaired/backend/libs/` before building the backend.
-* SACO balances the raw RAM, storage and bandwidth load of each VM. The Alibaba
-  experiments divide that load by the VM's capacity, so fitness values from the
-  console and from `results/` are not directly comparable.
+* By default SACO balances the raw RAM, storage and bandwidth load of each VM. The
+  Alibaba experiments divide that load by the VM's capacity. Fitness values from
+  the console are comparable with `results/` only with "Balance load by VM size"
+  (`balanceByVmSize` in the API) switched on.
 
 ## Dataset terms
 

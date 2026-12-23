@@ -88,7 +88,8 @@ function Results({result}) {
         <div>
           <h3>Result</h3>
           <p>{result.tasks} tasks, {result.vms} VMs, {result.evaluationsPerRun} evaluations
-            in every run. {result.testSeeds.length} test seeds.</p>
+            in every run. {result.testSeeds.length} test seeds.
+            {result.balanceByVmSize ? ' Load balanced by VM size.' : ''}</p>
         </div>
         <button className="btn btn-secondary btn-small"
           onClick={() => downloadCSV(result)}>Export CSV</button>
@@ -293,6 +294,14 @@ export default function FairComparison({request, onApply, disabled = false}) {
             onChange={e => setTestSeeds(e.target.value)}/>
         </label>
       </div>
+
+      <label className="fair-option">
+        <input type="checkbox" checked={!!request.balanceByVmSize}
+          disabled={running || disabled}
+          onChange={e => onApply({...request, balanceByVmSize: e.target.checked})}/>
+        Balance load by VM size, as in the Alibaba experiments. A VM twice as large
+        is then expected to carry twice the load.
+      </label>
 
       <p className="muted">
         <span>{totalRuns} runs</span> · {request.maxEvaluations} evaluations per run ·
