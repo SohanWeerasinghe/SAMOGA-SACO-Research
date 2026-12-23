@@ -6,8 +6,8 @@ public class CapacityAwareChecks {
  static OptimizeRequest request(){
   OptimizeRequest q=new OptimizeRequest();q.capacityAware=true;q.measureRsi=false;q.maxGenerations=70;q.populationSize=12;q.seed=77L;
   q.tasks=new ArrayList<>();q.vms=new ArrayList<>();
-  for(int i=0;i<2;i++){TaskPayload t=new TaskPayload();t.id="t"+i;t.cpuCores=1.5;t.ramMb=8192;t.lengthMI=5000;t.cpuRequest=.3;q.tasks.add(t);}
-  for(int i=0;i<2;i++){VmPayload v=new VmPayload();v.id="vm"+i;v.cpuCores=2.;v.ramMb=i==0?32768:4096;v.mips=2000;q.vms.add(v);}return q;
+  for(int i=0;i<2;i++){TaskPayload t=new TaskPayload();t.id="t"+i;t.cpuCores=1.5;t.ramMb=8192;t.storageMb=500;t.bandwidthMbps=10;t.lengthMI=5000;t.cpuRequest=.3;q.tasks.add(t);}
+  for(int i=0;i<2;i++){VmPayload v=new VmPayload();v.id="vm"+i;v.cpuCores=2.;v.ramMb=i==0?32768:4096;v.storageMb=100000;v.bandwidthMbps=1000;v.mips=2000;q.vms.add(v);}return q;
  }
  public static void main(String[] args){
   SamogaOrchestrationService s=new SamogaOrchestrationService();

@@ -1,8 +1,8 @@
 import com.saco.execution.CapacityEvaluator;
 import java.util.*;
 public class CapacityChecks {
- static CapacityEvaluator.Task task(String id,double arrival,double duration,double cpu,double ram){var t=new CapacityEvaluator.Task();t.id=id;t.arrivalSeconds=arrival;t.durationSeconds=duration;t.cpuCores=cpu;t.ramMb=ram;return t;}
- static CapacityEvaluator.Vm vm(String id,double cpu,double ram){var v=new CapacityEvaluator.Vm();v.id=id;v.cpuCores=cpu;v.ramMb=ram;return v;}
+ static CapacityEvaluator.Task task(String id,double arrival,double duration,double cpu,double ram){var t=new CapacityEvaluator.Task();t.id=id;t.arrivalSeconds=arrival;t.durationSeconds=duration;t.cpuCores=cpu;t.ramMb=ram;t.storageMb=100;t.bandwidthMbps=10;return t;}
+ static CapacityEvaluator.Vm vm(String id,double cpu,double ram){var v=new CapacityEvaluator.Vm();v.id=id;v.cpuCores=cpu;v.ramMb=ram;v.storageMb=100000;v.bandwidthMbps=1000;return v;}
  static void ok(boolean value){if(!value)throw new AssertionError();}
  public static void main(String[] args){
   var q=new CapacityEvaluator.Request();q.vms=List.of(vm("v",2,4096));q.tasks=List.of(task("a",0,5,2,2048),task("b",0,3,1,2048),task("c",0,1,3,512));
