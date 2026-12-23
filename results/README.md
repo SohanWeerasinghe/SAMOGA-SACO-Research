@@ -1,13 +1,36 @@
 # Results summary
 
-Final Alibaba 2018 experiments (13 December 2026). Full write-up:
+## Equal-tuning comparison (20 December 2026)
+
+Each GA mode got the same tuning effort (6 settings each) on a separate task
+sample and separate seeds. The chosen settings were then run on the test sample
+below with seeds 1 to 30. Lower fitness is better.
+
+| | Tuned SHADE | Tuned fixed GA | Tuned fitness-adaptive GA |
+|---|---|---|---|
+| Mean fitness | 0.5217 | 0.5239 | 0.5274 |
+| Mean makespan (normalised) | 1.261 | 1.258 | 1.277 |
+
+* SHADE and the fixed GA are statistically tied (SHADE better on 19 of 30 seeds,
+  Holm-corrected p = 0.06).
+* SHADE beats the fitness-adaptive GA (23 of 30 seeds, p = 0.004).
+* SHADE depends least on its settings: mean fitness varied by 0.009 across its
+  settings, against 0.031 for the fixed GA and 0.052 for the fitness-adaptive GA.
+
+So the 4% gap below comes from comparing default settings. It does not show that
+SHADE beats a well-tuned fixed GA. Details:
+[fair-comparison-2026-12-20/README.md](fair-comparison-2026-12-20/README.md).
+
+## Default-settings experiments (13 December 2026)
+
+ Full write-up:
 [inspection-fix-2026-12-13/REPORT.md](inspection-fix-2026-12-13/REPORT.md).
 
 **Setup:** 1,000 Alibaba batch tasks (sample seed 2026), 10 heterogeneous VMs
 with four-resource capacity enforced, population 20, exactly 10,000 objective
 evaluations per run, GA seeds 1 to 30, paired by seed. Lower fitness is better.
 
-**Main result** (generated log-normal storage and bandwidth, folder
+**Default settings** (generated log-normal storage and bandwidth, folder
 `alibaba-1000tasks-30seeds-budget10000-heterogeneous-capacity-lognormal-storage-bw/`):
 
 | Metric (mean of 30 seeds) | SHADE | Fixed GA | Fitness-adaptive GA |
@@ -19,7 +42,7 @@ evaluations per run, GA seeds 1 to 30, paired by seed. Lower fitness is better.
 | Bandwidth load CV | **0.020** | 0.091 | 0.086 |
 | Fairness penalty | 0.075 | **0.065** | 0.070 |
 
-* SHADE beats the fixed GA on all 30 seeds (about 4% lower fitness, Holm-corrected
+* With default settings, SHADE beats the fixed GA on all 30 seeds (about 4% lower fitness, Holm-corrected
   p < 1e-8) and the fitness-adaptive GA on 29 of 30 (p < 1e-7).
 * The gain comes from much better RAM, storage and bandwidth balance. SHADE's
   makespan and task-count fairness are slightly worse than the fixed GA's.

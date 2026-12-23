@@ -34,8 +34,8 @@ It has two parts:
 | `checks/` | Cross-component verification scripts (`run_checks.py`). |
 | `fixtures/` | Example requests and verified results for SACO. |
 | `research-tools/`, `research-workloads/` | Synthetic workload generator, the generated cross-workload task/VM sets, and significance analysis. |
-| `experiments/` | Summary CSVs of the synthetic cross-workload experiments. |
-| `results/` | Summary of the final Alibaba experiments (see [results/README.md](results/README.md)). |
+| `experiments/` | Summary CSVs of the October synthetic experiments, run with an earlier SHADE version (see [experiments/README.md](experiments/README.md)). |
+| `results/` | Alibaba experiments: default settings and the equal-tuning comparison (see [results/README.md](results/README.md)). |
 | `start.sh` | Starts the SACO backend and console together. |
 
 ## Requirements
@@ -103,6 +103,14 @@ http://localhost:8080 (`/capacity.html`, `/assignment-import.html`,
 [saco_full_build_repaired/SACO_CONSOLE_GUIDE.md](saco_full_build_repaired/SACO_CONSOLE_GUIDE.md)
 walks through a first check.
 
+## Main finding
+
+With equal tuning, SHADE and the fixed GA are statistically tied (mean fitness
+0.5217 and 0.5239, p = 0.06), and both beat Round-Robin and Min-Min. With default
+settings SHADE is about 4% better than the fixed GA. SHADE's advantage is that it
+depends less on its settings, not that it beats a well-tuned fixed GA. Details in
+[results/README.md](results/README.md).
+
 ## Reproducing the main experiments
 
 The dissertation's final results come from
@@ -122,7 +130,8 @@ python3 scripts/run_inspection_fix_study.py --dataset /path/to/batch_task.csv \
 
 Run `python3 scripts/run_inspection_fix_study.py --help` for all options
 (including the fairness-aging ablation and `--resource-model`). The full study
-is 90 runs of 10,000 evaluations each and takes a few hours on a laptop.
+is 90 runs of 10,000 evaluations each and takes a few minutes on a laptop, plus one scan
+of the full trace on the first run.
 
 The synthetic cross-workload experiments use
 `research-tools/generate_cross_workloads.py` and
