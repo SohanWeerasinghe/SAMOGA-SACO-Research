@@ -41,7 +41,7 @@ Tests: `cd backend && mvn test`.
 | POST | /api/v1/optimize | Submit a job (sync or async) |
 | GET  | /api/v1/jobs/{id} | Job status |
 | GET  | /api/v1/jobs/{id}/result | Finished schedule |
-| POST | /api/v1/comparisons | Start a fair comparison of the three GA modes |
+| POST | /api/v1/comparisons | Start a fair comparison of the three GA modes, and optionally your own algorithm |
 | GET  | /api/v1/comparisons/{id} | Its progress and result |
 | DELETE | /api/v1/comparisons/{id} | Stop it |
 | POST | /api/v1/tasks/batch | Queue tasks |

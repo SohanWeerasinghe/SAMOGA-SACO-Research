@@ -15,6 +15,28 @@ public class ComparisonModels {
         public int  tuningSeeds = 10;
         public long testSeedStart = 1;
         public int  testSeeds = 30;
+        /** Optional: the user's own algorithm, already run on the same seeds. */
+        public CustomAlgorithm custom;
+    }
+
+    /** Schedules made by the user's script. They are scored again here. */
+    public static class CustomAlgorithm {
+        public String name;
+        public List<CustomSetting> settings;    // 1 to 6, run on the tuning seeds
+        public int chosen;                      // index of the best setting
+        public List<CustomRun> testRuns;
+    }
+
+    public static class CustomSetting {
+        public String label;
+        public List<CustomRun> runs;
+    }
+
+    public static class CustomRun {
+        public long seed;
+        public int[] schedule;      // VM index of every task
+        public double fitness;      // as calculated by the script runner
+        public long evaluations;
     }
 
     /** GET /api/v1/comparisons/{id} */

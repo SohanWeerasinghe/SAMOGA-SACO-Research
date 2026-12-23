@@ -103,3 +103,7 @@
 .fair-notes { margin: 18px 0 0; padding-left: 18px; color: #52617a; font-size: 13px; line-height: 1.6; }
 .fair-tuning summary { cursor: pointer; color: #1b2b45; font-size: 14px; font-weight: 600; }
 .fair-tuning[open] summary { margin-bottom: 14px; }
+.script-editor { width: 100%; min-height: 380px; margin: 16px 0; padding: 14px; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; tab-size: 2; }
+.script-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.script-toolbar .btn { width: auto; }
+.script-actions { margin: 0 0 16px; }

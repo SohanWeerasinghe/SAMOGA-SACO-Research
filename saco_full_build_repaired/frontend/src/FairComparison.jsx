@@ -1,11 +1,13 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {parseWorkloadCSV, validateWorkload} from './WorkloadManager.jsx';
+import {openSandbox, runForComparison} from './your-algorithm/sandbox.js';
+import {readAlgorithm} from './your-algorithm/storage.js';
 import exampleTasks from './example-workload/tasks.csv?raw';
 import exampleVms from './example-workload/vms.csv?raw';
 
 const API = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const STORAGE_KEY = 'saco.fair-comparison.v1';
-const SETTINGS = 18;    // 6 settings for each of the 3 algorithms
+const SETTINGS = 18;    // 6 settings for each of the 3 built-in algorithms
 const ALGORITHMS = 3;
 const TEST_SEED_START = 1;
 const TUNING_SEED_START = 101;
@@ -146,12 +148,12 @@ function Results({result}) {
         </table>
       </div>
       <p className="muted">Both tests compare the algorithms seed by seed. The p-values are
-        Holm-corrected because three pairs are tested at once.</p>
+        Holm-corrected because {result.pairs.length} pairs are tested at once.</p>
     </section>
 
     <section className="panel">
       <details className="fair-tuning">
-        <summary>Tuning details: 6 settings per algorithm, {result.tuningSeeds.length} seeds each</summary>
+        <summary>Tuning details: up to 6 settings per algorithm, {result.tuningSeeds.length} seeds each</summary>
         <div className="table-scroll">
           <table aria-label="Tuning">
             <thead><tr>
@@ -176,6 +178,11 @@ export default function FairComparison({request, onApply, disabled = false}) {
   const [testSeeds, setTestSeeds] = useState(30);
   const [status, setStatus] = useState(readSaved);
   const [starting, setStarting] = useState(false);
+  const [yours] = useState(readAlgorithm);
+  const [includeYours, setIncludeYours] = useState(true);
+  const [scriptProgress, setScriptProgress] = useState(null);
+  const sandbox = useRef(null);
+  const withYours = includeYours && !!yours?.name;
   const [error, setError] = useState('');
 
   const running = starting || status?.status === 'RUNNING';
@@ -211,6 +218,9 @@ export default function FairComparison({request, onApply, disabled = false}) {
     return () => { active = false; clearTimeout(timer); };
   }, [id]);
 
+  // Leaving the page stops a script that is still running.
+  useEffect(() => () => sandbox.current?.close(), []);
+
   function loadExample() {
     setError('');
     onApply({
@@ -229,6 +239,7 @@ export default function FairComparison({request, onApply, disabled = false}) {
     setError('');
     setStarting(true);
     try {
+      const custom = withYours ? await runYours() : null;
       const started = await api('', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -237,7 +248,8 @@ export default function FairComparison({request, onApply, disabled = false}) {
           tuningSeedStart: TUNING_SEED_START,
           tuningSeeds: Number(tuningSeeds),
           testSeedStart: TEST_SEED_START,
-          testSeeds: Number(testSeeds)
+          testSeeds: Number(testSeeds),
+          custom
         })
       });
       const next = {
@@ -252,7 +264,28 @@ export default function FairComparison({request, onApply, disabled = false}) {
     }
   }
 
+  async function runYours() {
+    const seeds = (first, count) => Array.from({length: Number(count)}, (_, i) => first + i);
+    sandbox.current = openSandbox();
+    setScriptProgress({completed: 0, total: 1});
+    try {
+      return await runForComparison(sandbox.current, yours, request,
+        seeds(TUNING_SEED_START, tuningSeeds), seeds(TEST_SEED_START, testSeeds),
+        (completed, total) => setScriptProgress({completed, total}));
+    } catch (e) {
+      throw new Error(`${yours.name}: ${e.message}`);
+    } finally {
+      sandbox.current.close();
+      sandbox.current = null;
+      setScriptProgress(null);
+    }
+  }
+
   async function stop() {
+    if (sandbox.current) {
+      sandbox.current.close();
+      return;
+    }
     try {
       await api(`/${encodeURIComponent(id)}`, {method: 'DELETE'});
     } catch (e) {
@@ -303,8 +336,14 @@ export default function FairComparison({request, onApply, disabled = false}) {
         is then expected to carry twice the load.
       </label>
 
+      {yours?.name && <label className="fair-option">
+        <input type="checkbox" checked={includeYours} disabled={running || disabled}
+          onChange={e => setIncludeYours(e.target.checked)}/>
+        Include your algorithm: {yours.name}
+      </label>}
+
       <p className="muted">
-        <span>{totalRuns} runs</span> · {request.maxEvaluations} evaluations per run ·
+        <span>{totalRuns} runs</span>{withYours && ' plus yours'} · {request.maxEvaluations} evaluations per run ·
         population {request.populationSize}. The workload, weights, budget and population
         come from the Experiment builder.
       </p>
@@ -313,9 +352,13 @@ export default function FairComparison({request, onApply, disabled = false}) {
         <button className="btn btn-primary" disabled={running || disabled} onClick={start}>
           {running ? 'Comparison running…' : 'Start fair comparison'}
         </button>
-        {id && <button className="btn btn-secondary" onClick={stop}>Stop</button>}
+        {(id || scriptProgress) && <button className="btn btn-secondary" onClick={stop}>Stop</button>}
       </div>
 
+      {scriptProgress && <div className="fair-progress" role="status">
+        <progress value={scriptProgress.completed} max={scriptProgress.total}/>
+        <span>{yours.name}: {scriptProgress.completed} of {scriptProgress.total} runs finished</span>
+      </div>}
       {status?.status === 'RUNNING' && <div className="fair-progress" role="status">
         <progress value={status.completedRuns} max={status.totalRuns}/>
         <span>{status.phase}: {status.completedRuns} of {status.totalRuns} runs finished</span>

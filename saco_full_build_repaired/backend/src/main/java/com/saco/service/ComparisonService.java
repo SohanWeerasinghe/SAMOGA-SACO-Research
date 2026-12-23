@@ -20,7 +20,8 @@ import java.util.function.Consumer;
 import java.util.stream.LongStream;
 
 /**
- * Fair comparison of the three GA modes on one workload.
+ * Fair comparison of the three GA modes, and optionally the user's own
+ * algorithm, on one workload.
  *
  * 1. Tuning: every algorithm gets the same number of settings, tried on the same
  *    tuning seeds. The setting with the lowest mean fitness is chosen.
@@ -35,6 +36,8 @@ public class ComparisonService {
 
     private static final double SIGNIFICANCE = 0.05;
     private static final int KEPT_JOBS = 20;
+    private static final int MAX_SETTINGS = 6;
+    private static final String CUSTOM = "CUSTOM";
 
     /** One value of an algorithm's own parameters. */
     record Setting(String label, Consumer<SamogaEngine.Config> apply) { }
@@ -102,6 +105,7 @@ public class ComparisonService {
         validate(req);
         boolean[][] eligible = req.workload.capacityAware
                 ? CapacitySupport.eligibility(req.workload) : null;
+        if (req.custom != null) validateCustom(req, eligible);
         Job job = new Job();
         int settings = ALGORITHMS.stream().mapToInt(a -> a.settings().size()).sum();
         job.total = settings * req.tuningSeeds + ALGORITHMS.size() * req.testSeeds;
@@ -167,6 +171,39 @@ public class ComparisonService {
             throw new IllegalArgumentException("Tuning seeds and test seeds must not overlap");
     }
 
+    private static void validateCustom(ComparisonRequest req, boolean[][] eligible) {
+        CustomAlgorithm c = req.custom;
+        if (c.name == null || c.name.isBlank() || c.name.length() > 60)
+            throw new IllegalArgumentException("Your algorithm needs a name of up to 60 characters");
+        if (ALGORITHMS.stream().anyMatch(a -> a.name().equalsIgnoreCase(c.name.trim())))
+            throw new IllegalArgumentException("Give your algorithm a name of its own, not " + c.name);
+        if (c.settings == null || c.settings.isEmpty() || c.settings.size() > MAX_SETTINGS)
+            throw new IllegalArgumentException("Your algorithm needs 1 to " + MAX_SETTINGS + " settings");
+        if (c.chosen < 0 || c.chosen >= c.settings.size())
+            throw new IllegalArgumentException("The chosen setting does not exist");
+        for (CustomSetting s : c.settings)
+            validateRuns(req, eligible, s.runs, seeds(req.tuningSeedStart, req.tuningSeeds));
+        validateRuns(req, eligible, c.testRuns, seeds(req.testSeedStart, req.testSeeds));
+    }
+
+    private static void validateRuns(ComparisonRequest req, boolean[][] eligible,
+                                     List<CustomRun> runs, List<Long> seeds) {
+        String name = req.custom.name;
+        if (runs == null || !runs.stream().map(r -> r.seed).toList().equals(seeds))
+            throw new IllegalArgumentException(name + " was not run on the same seeds as the others");
+        int tasks = req.workload.tasks.size(), vms = req.workload.vms.size();
+        for (CustomRun run : runs) {
+            if (run.schedule == null || run.schedule.length != tasks)
+                throw new IllegalArgumentException(name + " did not place every task");
+            for (int vm : run.schedule)
+                if (vm < 0 || vm >= vms)
+                    throw new IllegalArgumentException(name + " used a VM that does not exist");
+            if (run.evaluations < 0 || run.evaluations > req.workload.maxEvaluations)
+                throw new IllegalArgumentException(name + " used more evaluations than allowed");
+            checkCapacity(run.schedule, eligible, name);
+        }
+    }
+
     // Comparison
 
     private ComparisonResult compare(ComparisonRequest req, boolean[][] eligible, Job job)
@@ -196,13 +233,8 @@ public class ComparisonService {
         for (Algorithm a : ALGORITHMS) {
             TuningResult best = null;
             for (Setting s : a.settings()) {
-                double[] fitness = fitness(collect(tuningRuns.get(s)));
-                TuningResult row = new TuningResult();
-                row.algorithm = a.key();
-                row.name = a.name();
-                row.setting = s.label();
-                row.meanFitness = PairedTests.mean(fitness);
-                row.sdFitness = PairedTests.sd(fitness);
+                TuningResult row = tuningRow(a.key(), a.name(), s.label(),
+                        collect(tuningRuns.get(s)));
                 result.tuning.add(row);
                 if (best == null || row.meanFitness < best.meanFitness) {
                     best = row;
@@ -211,6 +243,7 @@ public class ComparisonService {
             }
             best.chosen = true;
         }
+        if (req.custom != null) addCustomTuning(w, req.custom, result);
 
         // Test
         job.phase = "Testing";
@@ -218,26 +251,77 @@ public class ComparisonService {
         for (Algorithm a : ALGORITHMS)
             testRuns.put(a, startRuns(w, eligible, a, chosen.get(a), testSeeds, job));
         for (Algorithm a : ALGORITHMS) {
-            AlgorithmResult row = new AlgorithmResult();
-            row.algorithm = a.key();
-            row.name = a.name();
-            row.setting = chosen.get(a).label();
-            row.runs = collect(testRuns.get(a));
-            double[] fitness = fitness(row.runs);
-            row.meanFitness = PairedTests.mean(fitness);
-            row.sdFitness = PairedTests.sd(fitness);
-            row.minFitness = Arrays.stream(fitness).min().orElseThrow();
-            row.maxFitness = Arrays.stream(fitness).max().orElseThrow();
-            row.meanMakespan = row.runs.stream().mapToDouble(r -> r.makespan).average().orElseThrow();
-            result.algorithms.add(row);
+            result.algorithms.add(summarize(a.key(), a.name(), chosen.get(a).label(),
+                    collect(testRuns.get(a))));
         }
+        if (req.custom != null) result.algorithms.add(customResult(w, req.custom));
 
         addBaselines(w, eligible, result);
         result.pairs = comparePairs(result.algorithms);
         result.conclusion = conclusion(result.algorithms, result.pairs);
         addNotes(result);
+        if (req.custom != null) addCustomNotes(req, result);
         result.runtimeMs = System.currentTimeMillis() - start;
         return result;
+    }
+
+    private static AlgorithmResult summarize(String key, String name, String setting, List<Run> runs) {
+        double[] fitness = fitness(runs);
+        AlgorithmResult row = new AlgorithmResult();
+        row.algorithm = key;
+        row.name = name;
+        row.setting = setting;
+        row.runs = runs;
+        row.meanFitness = PairedTests.mean(fitness);
+        row.sdFitness = PairedTests.sd(fitness);
+        row.minFitness = Arrays.stream(fitness).min().orElseThrow();
+        row.maxFitness = Arrays.stream(fitness).max().orElseThrow();
+        row.meanMakespan = runs.stream().mapToDouble(r -> r.makespan).average().orElseThrow();
+        return row;
+    }
+
+    private static TuningResult tuningRow(String key, String name, String setting, List<Run> runs) {
+        double[] fitness = fitness(runs);
+        TuningResult row = new TuningResult();
+        row.algorithm = key;
+        row.name = name;
+        row.setting = setting;
+        row.meanFitness = PairedTests.mean(fitness);
+        row.sdFitness = PairedTests.sd(fitness);
+        return row;
+    }
+
+    // The user's own algorithm
+
+    private static void addCustomTuning(OptimizeRequest w, CustomAlgorithm c, ComparisonResult result) {
+        List<TuningResult> rows = c.settings.stream()
+                .map(s -> tuningRow(CUSTOM, c.name, s.label, score(w, c.name, s.runs))).toList();
+        TuningResult chosen = rows.get(c.chosen);
+        if (rows.stream().anyMatch(r -> r.meanFitness < chosen.meanFitness - 1e-9))
+            throw new IllegalStateException(c.name + " was not tested with its best setting");
+        chosen.chosen = true;
+        result.tuning.addAll(rows);
+    }
+
+    private static AlgorithmResult customResult(OptimizeRequest w, CustomAlgorithm c) {
+        return summarize(CUSTOM, c.name, c.settings.get(c.chosen).label, score(w, c.name, c.testRuns));
+    }
+
+    /** Scores the schedules here, so every algorithm is judged by the same code. */
+    private static List<Run> score(OptimizeRequest w, String name, List<CustomRun> runs) {
+        MultiResourceObjective objective = SamogaOrchestrationService.buildObjective(w);
+        List<Run> out = new ArrayList<>();
+        for (CustomRun r : runs) {
+            var measured = objective.evaluateDetailed(encode(r.schedule, w.vms.size()));
+            if (!(Math.abs(measured.composite - r.fitness) <= 1e-9))
+                throw new IllegalStateException(name + " was scored differently in the browser and here");
+            Run run = new Run();
+            run.seed = r.seed;
+            run.fitness = measured.composite;
+            run.makespan = measured.makespanSeconds;
+            out.add(run);
+        }
+        return out;
     }
 
     private static List<Long> seeds(long start, int count) {
@@ -310,7 +394,7 @@ public class ComparisonService {
         if (eligible == null) return;
         for (int t = 0; t < schedule.length; t++)
             if (!eligible[t][schedule[t]])
-                throw new IllegalStateException(name + " placed a task on a VM it does not fit");
+                throw new IllegalArgumentException(name + " placed a task on a VM it does not fit");
     }
 
     private static void addBaselines(OptimizeRequest w, boolean[][] eligible, ComparisonResult result) {
@@ -389,6 +473,13 @@ public class ComparisonService {
         return pairs;
     }
 
+    /** "A", "A and B" or "A, B and C". */
+    private static String list(List<String> names) {
+        int last = names.size() - 1;
+        return last == 0 ? names.get(0)
+                : String.join(", ", names.subList(0, last)) + " and " + names.get(last);
+    }
+
     static String conclusion(List<AlgorithmResult> algorithms, List<PairResult> pairs) {
         AlgorithmResult best = algorithms.stream()
                 .min(Comparator.comparingDouble(a -> a.meanFitness)).orElseThrow();
@@ -403,12 +494,25 @@ public class ComparisonService {
         }
         if (beaten.isEmpty())
             return "No clear winner. " + best.name + " has the lowest average fitness, but the"
-                    + " difference from " + String.join(" and ", unclear) + " could be chance.";
+                    + " difference from " + list(unclear) + " could be chance.";
         if (unclear.isEmpty())
             return best.name + " is the clear winner on this workload. It beats "
-                    + String.join(" and ", beaten) + ".";
-        return best.name + " has the lowest average fitness and beats " + String.join(" and ", beaten)
-                + ", but it is not clearly better than " + String.join(" and ", unclear) + ".";
+                    + list(beaten) + ".";
+        return best.name + " has the lowest average fitness and beats " + list(beaten)
+                + ", but it is not clearly better than " + list(unclear) + ".";
+    }
+
+    private static void addCustomNotes(ComparisonRequest req, ComparisonResult result) {
+        CustomAlgorithm c = req.custom;
+        long used = Math.round(c.testRuns.stream().mapToLong(r -> r.evaluations).average().orElse(0));
+        result.notes.add(c.name + " used " + used + " of " + result.evaluationsPerRun
+                + " evaluations per run on average. The GAs always use all of them.");
+        if (c.settings.size() < MAX_SETTINGS)
+            result.notes.add(c.name + " had " + c.settings.size()
+                    + (c.settings.size() == 1 ? " setting" : " settings")
+                    + " to choose from. The GAs had " + MAX_SETTINGS + " each.");
+        if (c.testRuns.stream().allMatch(r -> Arrays.equals(r.schedule, c.testRuns.get(0).schedule)))
+            result.notes.add(c.name + " made the same schedule for every seed.");
     }
 
     private static void addNotes(ComparisonResult result) {

@@ -140,6 +140,100 @@ class ComparisonApiTest {
         assertNotEquals(raw.baselines.get(0).fitness, bySize.baselines.get(0).fitness);
     }
 
+    /** Puts every task on the last VM, scored the way the browser would. */
+    private ComparisonRequest withCustom() throws Exception {
+        ComparisonRequest req = request();
+        CustomRun run = new CustomRun();
+        run.schedule = new int[40];
+        java.util.Arrays.fill(run.schedule, 4);
+        run.fitness = LAST_VM_FITNESS;
+        run.evaluations = 1;
+
+        CustomAlgorithm c = new CustomAlgorithm();
+        c.name = "Last VM";
+        c.settings = List.of(setting("a", run, 101, 3), setting("b", run, 101, 3));
+        c.testRuns = runs(run, 1, 8);
+        req.custom = c;
+        return req;
+    }
+
+    // The last VM has 3000 of the 10000 MIPS, so the makespan is 10/3 of the reference.
+    // With all load on one of 5 VMs every load CV is 2 and Jain fairness is 1/5.
+    private static final double LAST_VM_FITNESS =
+            0.4 * (10000.0 / 3000) + (0.2 + 0.15 + 0.15) * 2 + 0.1 * (1 - 0.2);
+
+    private static CustomSetting setting(String label, CustomRun run, long start, int count) {
+        CustomSetting s = new CustomSetting();
+        s.label = label;
+        s.runs = runs(run, start, count);
+        return s;
+    }
+
+    private static List<CustomRun> runs(CustomRun run, long start, int count) {
+        List<CustomRun> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            CustomRun copy = new CustomRun();
+            copy.seed = start + i;
+            copy.schedule = run.schedule.clone();
+            copy.fitness = run.fitness;
+            copy.evaluations = run.evaluations;
+            out.add(copy);
+        }
+        return out;
+    }
+
+    @Test
+    void ownAlgorithmIsComparedWithTheOthers() throws Exception {
+        ComparisonStatus s = finish(start(withCustom()));
+        assertEquals("COMPLETE", s.status, s.error);
+        ComparisonResult r = s.result;
+        assertEquals(4, r.algorithms.size());
+        AlgorithmResult mine = r.algorithms.get(3);
+        assertEquals("Last VM", mine.name);
+        assertEquals(LAST_VM_FITNESS, mine.meanFitness, 1e-9);
+        assertEquals(6, r.pairs.size());
+        for (PairResult p : r.pairs)
+            if (p.b.equals("CUSTOM")) assertEquals("CLEAR", p.verdict);
+        assertEquals(20, r.tuning.size());
+
+        // The built-in algorithms are not affected by it.
+        ComparisonResult without = finish(start(request())).result;
+        for (int i = 0; i < 3; i++)
+            assertEquals(without.algorithms.get(i).meanFitness, r.algorithms.get(i).meanFitness);
+    }
+
+    @Test
+    void ownAlgorithmCannotClaimABetterScore() throws Exception {
+        ComparisonRequest req = withCustom();
+        req.custom.testRuns.get(0).fitness = 0.1;
+        ComparisonStatus s = finish(start(req));
+        assertEquals("FAILED", s.status);
+        assertTrue(s.error.contains("scored differently"));
+    }
+
+    @Test
+    void ownAlgorithmMustFollowTheSameRules() throws Exception {
+        ComparisonRequest otherSeeds = withCustom();
+        otherSeeds.custom.testRuns.get(0).seed = 999;
+        expectBadRequest(otherSeeds);
+
+        ComparisonRequest overBudget = withCustom();
+        overBudget.custom.testRuns.get(0).evaluations = 501;
+        expectBadRequest(overBudget);
+
+        ComparisonRequest doesNotFit = withCustom();
+        doesNotFit.custom.testRuns.get(0).schedule[3] = 0;   // needs 4 cores, VM 0 has 2
+        expectBadRequest(doesNotFit);
+
+        ComparisonRequest noSuchVm = withCustom();
+        noSuchVm.custom.testRuns.get(0).schedule[0] = 5;
+        expectBadRequest(noSuchVm);
+
+        ComparisonRequest sameName = withCustom();
+        sameName.custom.name = "SHADE";
+        expectBadRequest(sameName);
+    }
+
     @Test
     void canBeStopped() throws Exception {
         ComparisonRequest req = request();
