@@ -17,7 +17,8 @@ function makeScore({tasks, vms, weights, balanceByVmSize}) {
   const lengths = tasks.map(t => Math.trunc(t.lengthMI));
   const reference = lengths.reduce((a, b) => a + b, 0) /
     vms.reduce((a, v) => a + v.mips, 0);
-  const resources = ['ramMb', 'storageMb', 'bandwidthMbps'];
+  const resources = ['ramMb', 'storageMb', 'bandwidthMbps', 'cpuCores'];
+  const cpuBalance = weights.cpuBalance || 0;
   const demands = resources.map(r => tasks.map(t => t[r]));
 
   return schedule => {
@@ -28,7 +29,7 @@ function makeScore({tasks, vms, weights, balanceByVmSize}) {
       const v = schedule[t];
       finish[v] += lengths[t] / vms[v].mips;
       count[v]++;
-      for (let r = 0; r < 3; r++) loads[r][v] += demands[r][t];
+      for (let r = 0; r < resources.length; r++) loads[r][v] += demands[r][t];
     }
     if (balanceByVmSize) {
       loads.forEach((load, r) => vms.forEach((vm, v) => { load[v] /= vm[resources[r]]; }));
@@ -39,7 +40,8 @@ function makeScore({tasks, vms, weights, balanceByVmSize}) {
       + weights.ram * coefficientOfVariation(loads[0])
       + weights.storage * coefficientOfVariation(loads[1])
       + weights.bandwidth * coefficientOfVariation(loads[2])
-      + weights.fairness * (1 - fairness);
+      + weights.fairness * (1 - fairness)
+      + (cpuBalance && cpuBalance * coefficientOfVariation(loads[3]));
   };
 }
 

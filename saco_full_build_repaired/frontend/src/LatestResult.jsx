@@ -39,9 +39,11 @@ function Resources({exec}) {
   </section>;
 }
 
-function Balance({result, noise}) {
+function Balance({result, noise, weights}) {
   const {metrics = {}} = result;
   const rows = [
+    ...(Number.isFinite(metrics.cpuCv)
+      ? [['CPU balance', metrics.cpuCv, '0 means the requested CPU cores are spread evenly']] : []),
     ['RAM balance', metrics.ramCv, '0 means the RAM load is spread evenly'],
     ['Storage balance', metrics.storageCv, '0 means the storage load is spread evenly'],
     ['Bandwidth balance', metrics.bwCv, '0 means the bandwidth load is spread evenly'],
@@ -52,7 +54,8 @@ function Balance({result, noise}) {
   return <section className="panel">
     <div className="panel-heading"><div>
       <h3>How well the load is spread</h3>
-      <p>The three balance values are part of the fitness.</p>
+      <p>{weights?.cpuBalance > 0 ? 'All four balance values are part of the fitness.'
+        : 'RAM, storage and bandwidth balance are part of the fitness. CPU balance is only measured.'}</p>
     </div></div>
     <table aria-label="Balance"><tbody>{rows.map(([name, value, hint]) => <tr key={name}>
       <td><b>{name}</b><div className="muted">{hint}</div></td>
@@ -131,7 +134,7 @@ export default function LatestResult({result, submitted, running, experiments, o
 
     <div className="two-col">
       <Resources exec={exec}/>
-      <Balance result={result} noise={submitted?.noiseLevel}/>
+      <Balance result={result} noise={submitted?.noiseLevel} weights={submitted?.weights}/>
     </div>
 
     <TaskTable rows={exec?.tasks?.length ? exec.tasks : result.schedule}/>

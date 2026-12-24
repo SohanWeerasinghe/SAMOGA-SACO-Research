@@ -79,7 +79,7 @@ def main():
                     good=r.status==200 and (('"UP"' in data) if 'health' in label.lower() else ('html' in data.lower()))
                     record(label,good,'HTTP '+str(r.status))
             except Exception as e: record(label,False,e)
-        for label,url in [('Frontend API proxy','http://localhost:3000/api/v1/health'),('Cluster state','http://localhost:8080/api/v1/cluster/state'),('Cluster metrics','http://localhost:8080/api/v1/cluster/metrics')]:
+        for label,url in [('Frontend API proxy','http://localhost:3000/api/v1/health')]:
             try:
                 code,body=fetch('GET',url,timeout=10)
                 record(label,code==200,'HTTP '+str(code)+', '+str(body)[:120])

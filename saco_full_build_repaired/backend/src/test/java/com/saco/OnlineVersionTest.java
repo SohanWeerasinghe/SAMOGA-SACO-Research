@@ -70,10 +70,10 @@ class OnlineVersionTest {
 
     @Test
     void onlyTheConsoleCanBeReached() {
-        for (String path : List.of("/actuator/metrics", "/actuator/health", "/api/v1/cluster/state",
-                "/capacity.html", "/ws/info", "/api/v1/health/../cluster/state"))
+        for (String path : List.of("/actuator/metrics", "/actuator/health", "/api/v1/unknown",
+                "/capacity.html", "/ws/info", "/api/v1/health/../../../actuator/health"))
             assertEquals(404, rest.getForEntity(path, String.class).getStatusCode().value(), path);
-        for (String path : List.of("/api/v1/tasks/batch", "/api/v1/cluster/optimize-now", "/scheduler/filter", "/"))
+        for (String path : List.of("/api/v1/unknown", "/actuator/loggers", "/"))
             assertEquals(404, rest.postForEntity(path, List.of(), String.class).getStatusCode().value(), path);
         assertEquals("true", rest.getForObject("/api/v1/health", JsonNode.class).get("online").asText());
         assertEquals(413, rest.exchange("/api/v1/optimize", HttpMethod.POST,

@@ -101,7 +101,8 @@ public class ComparisonModels {
         public double makespan;
         // Only with prices
         public Double cost;             // dollars
-        /** Makespan, RAM, storage and bandwidth balance, fairness and cost, before weighting. */
+        /** Makespan, RAM, storage and bandwidth balance, fairness, cost and CPU balance
+         *  (0 when the cores are missing), before weighting. */
         public double[] parts;
     }
 

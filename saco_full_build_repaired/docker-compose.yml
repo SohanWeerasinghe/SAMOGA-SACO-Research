@@ -10,11 +10,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - SACO_PROMETHEUS_URL=http://prometheus:9090
-      - SACO_TELEMETRY_INTERVAL_MS=10000
       - SPRING_PROFILES_ACTIVE=docker
-    depends_on:
-      - prometheus
     networks:
       - saco-net
     restart: unless-stopped
@@ -42,31 +38,6 @@ services:
       - saco-net
     depends_on:
       - saco-api
-
-  # Prometheus (live telemetry)
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: saco-prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    networks:
-      - saco-net
-    restart: unless-stopped
-
-  # Grafana (optional dashboards)
-  grafana:
-    image: grafana/grafana:latest
-    container_name: saco-grafana
-    ports:
-      - "3002:3000"
-    environment:
-      - GF_SECURITY_ADMIN_PASSWORD=saco123
-      - GF_USERS_ALLOW_SIGN_UP=false
-    networks:
-      - saco-net
-    restart: unless-stopped
 
 networks:
   saco-net:

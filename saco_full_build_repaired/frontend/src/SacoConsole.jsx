@@ -3,6 +3,7 @@ import {ALGORITHMS, algorithmName} from './algorithms.js';
 import {api} from './backgroundJob.js';
 import CompareAlgorithms from './CompareAlgorithms.jsx';
 import {exampleWorkload} from './exampleWorkload.js';
+import {FORMULAS} from './formulas.js';
 import LatestResult from './LatestResult.jsx';
 import RepeatExperiment from './RepeatExperiment.jsx';
 import {getExperiments, migrateLegacyStorage, saveExperiment} from './researchStorage.js';
@@ -34,12 +35,13 @@ const MENU = [
 
 const WEIGHTS_ERROR = 'The weights must add up to 1. You can change them in Run an experiment.';
 
+/** The settings of the dissertation experiments. */
 const startRequest = () => ({
   ...exampleWorkload(),
-  seed: 77, maxGenerations: 200, populationSize: 40, algorithmMode: 'SHADE', maxEvaluations: 10000,
-  fixedCr: 0.5, fixedMr: 0.05,
-  weights: {cpu: 0.4, ram: 0.2, storage: 0.15, bandwidth: 0.15, fairness: 0.1},
-  capacityAware: true, noiseLevel: 0.1, measureRsi: true, mode: 'async'
+  seed: 77, maxGenerations: 650, populationSize: 20, algorithmMode: 'SHADE', maxEvaluations: 10000,
+  earlyStop: false, fixedCr: 0.5, fixedMr: 0.05,
+  weights: {...FORMULAS[0].weights},
+  capacityAware: true, balanceByVmSize: true, noiseLevel: 0.1, measureRsi: true, mode: 'async'
 });
 
 const asText = value => JSON.stringify(value, null, 2);

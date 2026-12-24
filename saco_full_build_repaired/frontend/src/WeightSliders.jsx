@@ -13,7 +13,7 @@ const TUNING_SEEDS = 5;
 const HINTS = {
   makespan: 'How soon the last VM is ready',
   cost: 'What the busy time of the VMs costs',
-  balance: 'How evenly RAM, storage, bandwidth and tasks are spread'
+  balance: 'How evenly the resources and tasks are spread'
 };
 
 const percent = share => `${Number((share * 100).toFixed(1))}%`;

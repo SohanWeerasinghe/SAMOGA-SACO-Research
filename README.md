@@ -30,7 +30,9 @@ It has two parts:
   explains one generation step by step, and weight sliders show how the ranking
   depends on the weights of makespan, cost and balance. Cost uses example prices
   and is not part of the dissertation. The dissertation results come from
-  running SAMOGA directly, not through SACO.
+  running SAMOGA directly. SACO uses the same engine and starts with the same
+  settings, so a run in SACO with the same tasks, VMs, settings and seed gives
+  the same fitness.
 
 ## Quick start
 
@@ -252,15 +254,22 @@ These are design choices, not measurements, and are stated in the dissertation:
   four resources. Tasks on a VM run one after another.
 * **Objective** (lower is better): 0.40 normalised makespan + 0.20 RAM load CV +
   0.15 storage load CV + 0.15 bandwidth load CV + 0.10 (1 - Jain fairness).
+  This is the main formula. The formula in the project proposal is also available,
+  to check whether the conclusions depend on it: 0.50 normalised makespan + 0.125
+  each for the CPU, RAM, storage and bandwidth load CV. Use `--formula proposal` in
+  the runner and the study scripts, or Proposal formula in the console. CPU load is
+  the requested cores. CPU balance is measured with both formulas.
 * Independent tasks only: DAG dependencies and arrival times in the trace are not
   part of the GA objective.
 * SACO's `libs/samoga-framework-1.0.0.jar` is built from the current
   `samoga_fixed_repaired/` source. After changing SAMOGA, rebuild it and copy its
   jar into `saco_full_build_repaired/backend/libs/` before building the backend.
-* By default SACO balances the raw RAM, storage and bandwidth load of each VM. The
-  Alibaba experiments divide that load by the VM's capacity. Fitness values from
-  the console are comparable with `results/` only with "Balance load by VM size"
-  (`balanceByVmSize` in the API) switched on.
+* The console starts with the settings of the Alibaba experiments: population 20,
+  10,000 evaluations without an early stop, capacity limits on, and load divided by
+  the VM's capacity ("Balance load by VM size"). The API keeps its older defaults, so
+  that saved experiment files still give the same numbers. Set `populationSize`,
+  `maxGenerations`, `maxEvaluations`, `earlyStop`, `capacityAware` and
+  `balanceByVmSize` yourself when you call it directly.
 
 ## Limits
 
@@ -275,10 +284,13 @@ These are design choices, not measurements, and are stated in the dissertation:
   tests, only with other seeds. The dissertation tuned on a separate task sample.
 * **Prices are examples.** The cost in the weight sliders uses made-up prices per hour,
   not those of a provider.
+* **The example workload is not the dissertation workload.** On its 50 tasks the tuned
+  fixed GA beats SHADE clearly (0.5347 against 0.5509). SHADE is not better on every
+  workload.
 * **Teaching mode is small.** It shows at most 24 tasks, 8 VMs and 30 generations with a
   population of 10. It explains the method and is not evidence for it.
 * **Everything is simulated.** SACO checks and simulates schedules. It does not run tasks
-  on real machines, and the Kubernetes files are untested examples.
+  on real machines.
 * **Tested in Chrome only.** Safari, Firefox and Edge were not tested.
 
 ## Dataset terms

@@ -18,8 +18,7 @@ import java.util.function.BiFunction;
  * Manages a job queue, pushes real-time WebSocket updates,
  * and translates between REST payloads and SAMOGA's internal arrays.
  *
- * Optimization results use the canonical SAMOGA evaluator. Cluster telemetry
- * and Kubernetes placement are separate prototype paths.
+ * Optimization results use the canonical SAMOGA evaluator.
  */
 @Service
 public class SamogaOrchestrationService {
@@ -30,7 +29,7 @@ public class SamogaOrchestrationService {
     private static final int KEPT_JOBS = 100;
 
     @Autowired
-    private OnlineLimits limits;
+    private OnlineLimits limits = new OnlineLimits(false, 0);   // replaced by Spring
 
     // Active jobs: jobId → result future
     private final Map<String, CompletableFuture<OptimizeResponse>> jobs
@@ -140,6 +139,12 @@ public class SamogaOrchestrationService {
     /** VM speed used by the evaluator; missing speeds count as 2000 MIPS. */
     static double mipsOf(VmPayload v) { return v.mips > 0 ? v.mips : 2000.0; }
 
+    /** Whether CPU balance can be measured: every task and VM gives its cores. */
+    public static boolean hasCores(OptimizeRequest req) {
+        return req.tasks.stream().allMatch(t -> t.cpuCores != null && t.cpuCores > 0)
+                && req.vms.stream().allMatch(v -> v.cpuCores != null && v.cpuCores > 0);
+    }
+
     /** The evaluator for one workload, with the requested objective weights. */
     static com.samoga.engine.MultiResourceObjective buildObjective(OptimizeRequest req) {
         return buildObjective(req, com.samoga.engine.MultiResourceObjective::new);
@@ -188,11 +193,16 @@ public class SamogaOrchestrationService {
                 .setVmMips(vmMips).setVmRamMb(vmRamMb)
                 .setVmStorageMb(vmStorageMb).setVmBwMbps(vmBwMbps)
                 .setCapacityNormalizedBalance(req.balanceByVmSize);
+        if (hasCores(req)) {
+            objective.setTaskCores(req.tasks.stream().mapToDouble(t -> t.cpuCores).toArray())
+                     .setVmCores(req.vms.stream().mapToDouble(v -> v.cpuCores).toArray());
+        }
 
         // Apply the requested research objective weights.
         if (req.weights != null) {
             objective.setWeights(
                 req.weights.cpu,
+                req.weights.cpuBalance,
                 req.weights.ram,
                 req.weights.storage,
                 req.weights.bandwidth,
@@ -224,6 +234,7 @@ public class SamogaOrchestrationService {
                 req.algorithmMode.toUpperCase(java.util.Locale.ROOT)
             );
         config.maxEvaluations = req.maxEvaluations;
+        if (!req.earlyStop) config.convergenceThreshold = 0;
         config.fixedCr = req.fixedCr;
         config.fixedMr = req.fixedMr;
         if (req.capacityAware) config.eligibleVms = com.saco.execution.CapacitySupport.eligibility(req);
@@ -269,6 +280,7 @@ public class SamogaOrchestrationService {
             com.samoga.engine.MultiResourceObjective.ObjectiveBreakdown measured) {
         OptimizeResponse.ObjectiveBreakdown bd = new OptimizeResponse.ObjectiveBreakdown();
         bd.makespan = measured.makespanSeconds;
+        bd.cpuCv = Double.isNaN(measured.cpuImbalance) ? null : measured.cpuImbalance;
         bd.ramCv = measured.ramImbalance;
         bd.storageCv = measured.storageImbalance;
         bd.bwCv = measured.bwImbalance;

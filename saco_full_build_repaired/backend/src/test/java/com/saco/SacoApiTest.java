@@ -144,25 +144,6 @@ class SacoApiTest {
     }
 
     @Test
-    void clusterStateReturnsSnapshot() throws Exception {
-        mvc.perform(get("/api/v1/cluster/state"))
-           .andExpect(status().isOk())
-           .andExpect(jsonPath("$.totalNodes").isNumber());
-    }
-
-    @Test
-    void batchTasksQueuesCorrectly() throws Exception {
-        TaskPayload t = new TaskPayload();
-        t.id = "batch-task"; t.cpuRequest = 0.2; t.ramMb = 1024;
-
-        mvc.perform(post("/api/v1/tasks/batch")
-               .contentType(MediaType.APPLICATION_JSON)
-               .content(mapper.writeValueAsString(List.of(t))))
-           .andExpect(status().isOk())
-           .andExpect(jsonPath("$.queued").value(1));
-    }
-
-    @Test
     void emptyTaskListReturnsBadRequest() throws Exception {
         OptimizeRequest req = new OptimizeRequest();
         req.tasks = List.of();

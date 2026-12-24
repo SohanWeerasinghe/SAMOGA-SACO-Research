@@ -1,7 +1,6 @@
 package com.saco.model;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * All API data transfer objects for SACO.
@@ -45,8 +44,10 @@ public class Models {
         public double noiseLevel     = 0.10;
         public boolean measureRsi    = true;
         public boolean capacityAware = false;
-        /** Balance RAM, storage and bandwidth load relative to each VM's size. */
+        /** Balance the load of every resource relative to each VM's size. */
         public boolean balanceByVmSize = false;
+        /** Stop a single run when it no longer improves, before the budget is used up. */
+        public boolean earlyStop = true;
         public Long seed = null; // optional reproducible optimizer run
         public String mode = "async"; // "sync" | "async"
 
@@ -60,7 +61,8 @@ public class Models {
 
     /** Configurable objective weights; must sum to 1.0. */
     public static class ObjectiveWeights {
-        public double cpu = 0.40;
+        public double cpu = 0.40;        // makespan
+        public double cpuBalance = 0;    // needs the cores of every task and VM
         public double ram = 0.20;
         public double storage = 0.15;
         public double bandwidth = 0.15;
@@ -92,6 +94,7 @@ public class Models {
         public static class ObjectiveBreakdown {
             public double compositeFitness;
             public double makespan;
+            public Double cpuCv; // null when the cores of a task or VM are missing
             public double ramCv;
             public double storageCv;
             public double bwCv;
@@ -110,48 +113,10 @@ public class Models {
         public String eta;
     }
 
-    // Inbound: POST /api/v1/cluster/nodes
-
-    /** Live node registration from a real cluster. */
-    public static class NodeRegistration {
-        public String nodeId;
-        public String hostname;
-        public double totalCpuCores;
-        public double totalRamMb;
-        public double totalStorageMb;
-        public double totalBwMbps;
-        public double currentCpuUtil;   // 0–1
-        public double currentRamUtil;   // 0–1
-        public String provider;
-        public String zone;
-        public Map<String, String> labels;
-    }
-
-    // Outbound: GET /api/v1/cluster/state
-
-    public static class ClusterState {
-        public int    totalNodes;
-        public int    totalTasks;
-        public double avgCpuUtil;
-        public double avgRamUtil;
-        public double jfi;
-        public double currentMakespan;
-        public List<NodeMetrics> nodes;
-
-        public static class NodeMetrics {
-            public String nodeId;
-            public double cpuUtil;
-            public double ramUtil;
-            public double storageUtil;
-            public double bwUtil;
-            public int    taskCount;
-        }
-    }
-
     // WebSocket push message
 
     public static class LiveUpdate {
-        public String type;          // "generation" | "complete" | "cluster_update"
+        public String type;          // "complete"
         public String jobId;
         public int    generation;
         public double bestFitness;

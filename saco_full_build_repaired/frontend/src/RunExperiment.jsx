@@ -1,9 +1,10 @@
 import {useState} from 'react';
 import {ALGORITHMS, algorithmName} from './algorithms.js';
+import {FORMULAS, formulaOf} from './formulas.js';
 import {fmt, Icon, PageIntro} from './ui.jsx';
 
 const WEIGHTS = [
-  ['cpu', 'Makespan'], ['ram', 'RAM balance'], ['storage', 'Storage balance'],
+  ['cpu', 'Makespan'], ['cpuBalance', 'CPU balance'], ['ram', 'RAM balance'], ['storage', 'Storage balance'],
   ['bandwidth', 'Bandwidth balance'], ['fairness', 'Task fairness']
 ];
 const TASK_FIELDS = [
@@ -52,6 +53,7 @@ function EditTable({title, hint, kind, items, fields, disabled, onChange, onAdd,
 export default function RunExperiment({request, onUpdate, raw, onRaw, onApplyRaw, onRun, busy}) {
   const [advanced, setAdvanced] = useState(false);
   const valid = weightsAddUp(request);
+  const formula = formulaOf(request.weights);
   const total = WEIGHTS.reduce((sum, [key]) => sum + Number(request.weights?.[key] || 0), 0);
   const set = (key, value) => onUpdate(r => { r[key] = value; });
 
@@ -113,7 +115,12 @@ export default function RunExperiment({request, onUpdate, raw, onRaw, onApplyRaw
 
         <section className="panel">
           <div className="panel-heading"><div><h3>What makes a schedule good</h3>
-            <p>The weights of the fitness. Together they must be 1.</p></div></div>
+            <p>Choose a formula, or set the weights yourself. Together they must be 1.</p></div></div>
+          <div className="algorithm-options" role="group" aria-label="Formula">{FORMULAS.map(f =>
+            <button key={f.id} disabled={busy} aria-pressed={formula === f}
+              className={`algorithm-option ${formula === f ? 'selected' : ''}`}
+              onClick={() => set('weights', {...f.weights})}>
+              <b>{f.name}</b><small>{f.hint}</small></button>)}</div>
           <div className="weight-list">{WEIGHTS.map(([key, label]) => <div className="weight-row" key={key}>
             <label htmlFor={`weight-${key}`}>{label}</label>
             <div className="weight-track"><div style={{
@@ -151,7 +158,9 @@ export default function RunExperiment({request, onUpdate, raw, onRaw, onApplyRaw
         {[['Algorithm', algorithmName(request.algorithmMode)], ['Tasks', request.tasks.length],
           ['VMs', request.vms.length], ['Seed', request.seed ?? '—'],
           ['Evaluations', fmt(request.maxEvaluations, 0)],
-          ['Capacity limits', request.capacityAware ? 'Respected' : 'Ignored']].map(([name, value]) =>
+          ['Formula', formula?.name ?? 'Your own weights'],
+          ['Capacity limits', request.capacityAware ? 'Respected' : 'Ignored'],
+          ['Balance', request.balanceByVmSize ? 'By VM size' : 'Same load per VM']].map(([name, value]) =>
           <div className="run-detail" key={name}><span>{name}</span><strong>{value}</strong></div>)}
         <button className="btn btn-primary run-button" disabled={busy || !valid} onClick={onRun}>
           <Icon name="play" size={17}/>{busy ? 'Running…' : 'Run'}</button>

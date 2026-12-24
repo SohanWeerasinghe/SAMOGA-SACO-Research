@@ -12,8 +12,7 @@ and looking at the results.
 backend/     Spring Boot API (Java 17)
   libs/      SAMOGA jar used by the backend
 frontend/    React + Vite console
-k8s/         Example Kubernetes manifests
-Dockerfile, docker-compose.yml, prometheus.yml
+Dockerfile, docker-compose.yml
 start.sh     Builds and starts backend and console
 ```
 
@@ -36,9 +35,7 @@ With Docker, no Java, Maven or Node is needed:
 docker compose up --build
 ```
 
-The console is on http://localhost:3000 again. Prometheus runs on port 9090 and an empty
-Grafana on port 3002. Neither is needed for the console. The same Dockerfile also builds the
-online version, which has limits (see "Host it online" in the main README).
+The console is on http://localhost:3000 again. The same Dockerfile also builds the online version, which has limits (see "Host it online" in the main README).
 
 Tests: `cd backend && mvn test`.
 
@@ -56,12 +53,6 @@ Tests: `cd backend && mvn test`.
 | GET  | /api/v1/comparisons/{id} | Its progress and result |
 | DELETE | /api/v1/comparisons/{id} | Stop it |
 | POST | /api/v1/sensitivity | Start a sensitivity study. Progress, result and stop work as for comparisons |
-| POST | /api/v1/tasks/batch | Queue tasks |
-| POST | /api/v1/cluster/nodes | Register a node |
-| GET  | /api/v1/cluster/state | Cluster snapshot |
-| POST | /api/v1/cluster/optimize-now | Optimise the queued tasks now |
 | WS   | /ws, topic /topic/jobs/{id} | Job updates (STOMP) |
-| POST | /scheduler/filter, /scheduler/prioritize | Kubernetes scheduler extender |
 
-The Kubernetes files are examples and were not tested on a real cluster. See `SACO_CONSOLE_GUIDE.md` for a walk-through of the console and the
-capacity checks.
+See `SACO_CONSOLE_GUIDE.md` for a walk-through of the console and the capacity checks.

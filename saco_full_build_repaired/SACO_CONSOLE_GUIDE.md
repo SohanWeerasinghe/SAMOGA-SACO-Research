@@ -31,6 +31,10 @@ Click Run it now on Start here, or choose the algorithm and settings in Run an e
 * Last task finishes comes from the simulation, where tasks arrive over time, wait for room and can run side by side. The two numbers are therefore different.
 * Every finished run is kept in Saved runs, in this browser.
 
+Under What makes a schedule good you choose the formula. Main formula is the one behind the main results: 40% makespan, 20% RAM, 15% storage and 15% bandwidth balance, and 10% task fairness. Proposal formula is the one from the project proposal: 50% makespan and 12.5% each for CPU, RAM, storage and bandwidth balance. You can also type your own weights. Every page that runs an algorithm uses the formula you chose.
+
+The app starts with the settings of the Alibaba experiments: population 20, 10,000 evaluations, capacity limits on and load balanced by VM size.
+
 To see a capacity limit at work, give a task in Run an experiment more CPU cores than any VM has. The run does not start, and the message names the task.
 
 The backend also serves three simple pages of its own: http://localhost:8080/capacity.html, /assignment-import.html and /capacity-optimize.html.
@@ -66,7 +70,7 @@ Open Compare algorithms and click Start fair comparison. It uses the workload th
 2. Test: the chosen settings run on separate test seeds (from 1), the same for every algorithm. Every run uses exactly the same number of evaluations.
 3. Statistics: paired t-test and Wilcoxon signed-rank test for each pair, Holm-corrected. A difference counts as clear only when both are below 0.05.
 
-Switch on Balance load by VM size to score schedules the way the Alibaba experiments do.
+Balance load by VM size is on at the start, as in the Alibaba experiments. Switch it off to compare the raw load of the VMs.
 
 Round-Robin and Min-Min are shown for reference. They have no randomness and nothing to tune, so they are not part of the tests. Tuning uses the same workload as the test, only with different seeds, and the crossover rate is not tuned.
 
@@ -85,7 +89,7 @@ Weight sliders show how the ranking depends on what matters to you: makespan, co
 
 * Moving a slider scores the same schedules again with other weights. Click Run again with these weights to let the genetic algorithms look for new schedules. The page says which of the two you see.
 * Before the run, every genetic algorithm gets its best of 6 settings, tried on 5 separate seeds, as in the fair comparison.
-* Balance combines the RAM, storage, bandwidth and task fairness weights of Run an experiment in their own proportions. With cost at 0% the fitness is the same as on the other pages.
+* Balance combines the resource balance and task fairness weights of Run an experiment in their own proportions. With cost at 0% the fitness is the same as on the other pages.
 * Cost is the busy time of every VM multiplied by its price. In the fitness it is divided by the lowest possible cost. The prices at the start are examples, not those of a provider, so enter your own if you have them.
 * If every VM asks the same price for the same amount of work, all schedules cost the same and cost cannot change the ranking.
 * Your own algorithm does not take part, because scripts cannot see the prices.

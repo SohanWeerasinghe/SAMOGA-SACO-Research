@@ -2,9 +2,7 @@ package com.saco.controller;
 
 import com.saco.model.Models.*;
 import com.saco.service.SamogaOrchestrationService;
-import com.saco.service.ClusterStateService;
 import com.saco.service.OnlineLimits;
-import com.saco.service.TelemetryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,9 +18,6 @@ import java.util.*;
  *   POST   /api/v1/optimize            - submit optimization job
  *   GET    /api/v1/jobs/{id}           - poll job status
  *   GET    /api/v1/jobs/{id}/result    - retrieve completed result
- *   POST   /api/v1/tasks/batch         - ingest task queue
- *   POST   /api/v1/cluster/nodes       - register live nodes
- *   GET    /api/v1/cluster/state       - current cluster metrics
  *   GET    /api/v1/health              - health check
  *   GET    /api/v1/environment         - algorithm version and kind of computer
  */
@@ -33,12 +28,6 @@ public class OptimizeController {
 
     @Autowired
     private SamogaOrchestrationService orchestrationService;
-
-    @Autowired
-    private ClusterStateService clusterStateService;
-
-    @Autowired
-    private TelemetryService telemetryService;
 
     @Autowired
     private OnlineLimits limits;
@@ -142,6 +131,7 @@ public class OptimizeController {
 
         double[] weights = {
             req.weights.cpu,
+            req.weights.cpuBalance,
             req.weights.ram,
             req.weights.storage,
             req.weights.bandwidth,
@@ -157,6 +147,9 @@ public class OptimizeController {
 
         if (Math.abs(sum - 1.0) > 1e-9)
             return "Objective weights must sum to 1.0";
+
+        if (req.weights.cpuBalance > 0 && !SamogaOrchestrationService.hasCores(req))
+            return "CPU balance needs the CPU cores of every task and VM";
 
         return null;
     }
@@ -190,88 +183,5 @@ public class OptimizeController {
                 "message", "Job not yet complete. Poll GET /api/v1/jobs/" + id
             ));
         return ResponseEntity.ok(result);
-    }
-
-    // Task ingestion
-
-    /**
-     * POST /api/v1/tasks/batch
-     * Ingests a batch of tasks into the pending queue.
-     * Used by Kubernetes webhook or CI/CD pipelines.
-     */
-    @PostMapping("/tasks/batch")
-    public ResponseEntity<Map<String, Object>> ingestTasks(
-            @RequestBody List<TaskPayload> tasks) {
-        int count = clusterStateService.enqueueTasks(tasks);
-        return ResponseEntity.ok(Map.of(
-            "queued",  count,
-            "message", count + " tasks queued for next optimization cycle"
-        ));
-    }
-
-    // Cluster management
-
-    /**
-     * POST /api/v1/cluster/nodes
-     * Register or update a live cluster node.
-     * Called by the Prometheus scraper or node agent.
-     */
-    @PostMapping("/cluster/nodes")
-    public ResponseEntity<Map<String, String>> registerNode(
-            @RequestBody NodeRegistration node) {
-        clusterStateService.registerNode(node);
-        return ResponseEntity.ok(Map.of(
-            "nodeId", node.nodeId,
-            "status", "REGISTERED"
-        ));
-    }
-
-    /**
-     * GET /api/v1/cluster/state
-     * Returns current cluster utilization snapshot.
-     */
-    @GetMapping("/cluster/state")
-    public ResponseEntity<ClusterState> clusterState() {
-        return ResponseEntity.ok(clusterStateService.getCurrentState());
-    }
-
-    /**
-     * GET /api/v1/cluster/metrics
-     * Returns Prometheus-style metrics for the dashboard.
-     */
-    @GetMapping("/cluster/metrics")
-    public ResponseEntity<Map<String, Object>> clusterMetrics() {
-        return ResponseEntity.ok(telemetryService.getLatestMetrics());
-    }
-
-    /**
-     * POST /api/v1/cluster/optimize-now
-     * Triggers an optimization cycle using the current registered
-     * nodes as VMs and queued tasks as the workload.
-     * This is the main production entry point.
-     */
-    @PostMapping("/cluster/optimize-now")
-    public ResponseEntity<?> optimizeCluster(
-            @RequestParam(defaultValue = "500") int generations,
-            @RequestParam(defaultValue = "100") int population) {
-
-        OptimizeRequest req = clusterStateService.buildOptimizeRequest();
-        if (req == null || req.tasks.isEmpty())
-            return ResponseEntity.badRequest().body(Map.of(
-                "error", "No tasks in queue. POST tasks to /api/v1/tasks/batch first"
-            ));
-
-        req.maxGenerations = generations;
-        req.populationSize = population;
-        req.mode           = "async";
-
-        String jobId = orchestrationService.submitAsync(req);
-        return ResponseEntity.accepted().body(Map.of(
-            "jobId",    jobId,
-            "tasks",    req.tasks.size(),
-            "vms",      req.vms.size(),
-            "wsUrl",    "/topic/jobs/" + jobId,
-            "pollUrl",  "/api/v1/jobs/" + jobId
-        ));
     }
 }

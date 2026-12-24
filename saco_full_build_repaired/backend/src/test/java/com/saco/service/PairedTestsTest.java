@@ -63,6 +63,13 @@ class PairedTestsTest {
     }
 
     @Test
+    void wilcoxonWithTiesMatchesScipy() {
+        // scipy.stats.wilcoxon with method "asymptotic" on the same numbers.
+        assertEquals(0.020231306339527272, PairedTests.wilcoxon(
+                new double[] {0.3, -0.1, 0.1, 0.2, 0.2, -0.2, 0.5, 0.4, 0, 0.1, 0.6, 0.3}), 1e-9);
+    }
+
+    @Test
     void friedmanMatchesScipy() {
         // scipy.stats.friedmanchisquare on the same numbers; one seed has a tie.
         double[][] settings = {{1.2, 2.5, 3.1, 0.7, 2.2, 1.9}, {1.5, 2.4, 3.6, 0.9, 2.2, 2.5},

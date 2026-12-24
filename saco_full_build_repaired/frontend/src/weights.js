@@ -2,8 +2,9 @@
 
 export const GOALS = [['makespan', 'Makespan'], ['cost', 'Cost'], ['balance', 'Balance']];
 
-const BALANCE_PARTS = ['ram', 'storage', 'bandwidth', 'fairness'];
-const DEFAULTS = {ram: 0.2, storage: 0.15, bandwidth: 0.15, fairness: 0.1};
+const BALANCE_PARTS = ['ram', 'storage', 'bandwidth', 'fairness', 'cpuBalance'];
+const PLACES = [1, 2, 3, 4, 6];   // where the backend puts them in the parts of a run
+const DEFAULTS = {ram: 0.2, storage: 0.15, bandwidth: 0.15, fairness: 0.1, cpuBalance: 0};
 const RESAMPLES = 1000;
 export const CLEAR = 0.975;   // as in the sensitivity view
 
@@ -21,12 +22,12 @@ export function slidersOf(weights) {
   return {makespan, cost: 0, balance: 100 - makespan};
 }
 
-/** How the four balance parts share the balance weight. They keep the proportions of the builder. */
+/** How the balance parts share the balance weight. They keep the proportions of the builder. */
 function insideBalance(weights) {
-  const sum = total(BALANCE_PARTS.map(part => weights[part]));
+  const sum = total(BALANCE_PARTS.map(part => weights[part] ?? 0));
   const from = sum > 0 ? weights : DEFAULTS;
-  const all = total(BALANCE_PARTS.map(part => from[part]));
-  return BALANCE_PARTS.map(part => from[part] / all);
+  const all = total(BALANCE_PARTS.map(part => from[part] ?? 0));
+  return BALANCE_PARTS.map(part => (from[part] ?? 0) / all);
 }
 
 /** The workload weights and the cost weight to run with. */
@@ -55,7 +56,7 @@ export function contestants(result, weights) {
   const inside = insideBalance(weights);
   const goals = run => ({
     makespan: run.parts[0],
-    balance: total(inside.map((share, i) => share * run.parts[i + 1])),
+    balance: total(inside.map((share, i) => share * (run.parts[PLACES[i]] ?? 0))),
     cost: run.parts[5]
   });
   const row = (a, runs) => ({

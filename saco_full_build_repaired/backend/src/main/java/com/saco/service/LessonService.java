@@ -13,6 +13,7 @@ import com.samoga.engine.ShadeArchive;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 
 /**
@@ -90,6 +91,7 @@ public class LessonService {
                 .toArray()).toArray(double[][]::new);
         ObjectiveWeights weights = w.weights != null ? w.weights : new ObjectiveWeights();
         lesson.terms.add(new Term("Makespan", weights.cpu));
+        if (weights.cpuBalance > 0) lesson.terms.add(new Term("CPU balance", weights.cpuBalance));
         lesson.terms.add(new Term("RAM balance", weights.ram));
         lesson.terms.add(new Term("Storage balance", weights.storage));
         lesson.terms.add(new Term("Bandwidth balance", weights.bandwidth));
@@ -154,6 +156,7 @@ public class LessonService {
     private static final class Replay {
         final SamogaEngine.Config config;
         final MultiResourceObjective objective;
+        final boolean cpuBalance;
         final Draws random;
         final ShadeArchive memory;
         final int tasks;
@@ -170,6 +173,7 @@ public class LessonService {
             tasks = w.tasks.size();
             vms = w.vms.size();
             objective = SamogaOrchestrationService.buildObjective(w);
+            cpuBalance = w.weights != null && w.weights.cpuBalance > 0;
             random = new Draws(config.seed);
             memory = new ShadeArchive(config.shadeArchiveSize, random);
             memory.setMrSpread(config.shadeMrSpread);
@@ -338,8 +342,10 @@ public class LessonService {
             out.vms = encoder.getChromosome();
             out.fitness = score;
             MultiResourceObjective.ObjectiveBreakdown parts = objective.evaluateDetailed(encoder);
-            out.parts = new double[] {parts.makespan, parts.ramImbalance, parts.storageImbalance,
-                    parts.bwImbalance, parts.fairnessPenalty};
+            DoubleStream.Builder values = DoubleStream.builder().add(parts.makespan);
+            if (cpuBalance) values.add(parts.cpuImbalance);
+            out.parts = values.add(parts.ramImbalance).add(parts.storageImbalance)
+                    .add(parts.bwImbalance).add(parts.fairnessPenalty).build().toArray();
             return out;
         }
     }

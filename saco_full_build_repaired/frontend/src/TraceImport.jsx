@@ -188,7 +188,8 @@ export default function TraceImport({request, onApply, onCompare, disabled}) {
       setProgress(null);
       onApply({
         ...request, tasks: result.tasks, vms,
-        ...(sameSettings ? {populationSize: 20, maxEvaluations: 10000, balanceByVmSize: true} : {})
+        ...(sameSettings ? {
+          populationSize: 20, maxGenerations: 650, maxEvaluations: 10000, earlyStop: false, balanceByVmSize: true} : {})
       });
       setImported({kind, files, settings, result, vms});
     });

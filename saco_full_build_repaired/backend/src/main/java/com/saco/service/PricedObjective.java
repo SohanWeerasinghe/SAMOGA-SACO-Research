@@ -70,6 +70,7 @@ final class PricedObjective extends MultiResourceObjective {
     double[] parts(ObjectiveBreakdown measured, DecimalEncoder schedule) {
         return dollars == null ? null : new double[] {measured.makespan, measured.ramImbalance,
                 measured.storageImbalance, measured.bwImbalance, measured.fairnessPenalty,
-                cost(schedule) / cheapest};
+                cost(schedule) / cheapest,
+                Double.isNaN(measured.cpuImbalance) ? 0 : measured.cpuImbalance};
     }
 }

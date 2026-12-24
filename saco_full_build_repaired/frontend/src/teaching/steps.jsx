@@ -152,7 +152,7 @@ export function stepsOf(lesson, childIndex, showChild) {
     }] : []),
     {
       title: 'Score the child',
-      text: <p>The fitness adds up five parts, each multiplied by its weight. Makespan is the time until the last VM is
+      text: <p>The fitness adds up {lesson.terms.length === 6 ? 'six' : 'five'} parts, each multiplied by its weight. Makespan is the time until the last VM is
         ready, divided by the shortest time that is possible in theory. The balance parts are 0 when the load is spread evenly.</p>,
       view: <>
         <VmTimes lesson={lesson} schedules={[{name: 'Parent 1', vms: a.vms}, {name: 'Child', vms: child.result.vms}]}/>

@@ -86,40 +86,4 @@ export const sacoApi = {
     const r = await fetch(`/api/v1/jobs/${jobId}/result`)
     return r.json()
   },
-
-  async clusterState() {
-    const r = await fetch('/api/v1/cluster/state')
-    return r.json()
-  },
-
-  async clusterMetrics() {
-    const r = await fetch('/api/v1/cluster/metrics')
-    return r.json()
-  },
-
-  async optimizeNow(generations = 500, population = 100) {
-    const r = await fetch(
-      `/api/v1/cluster/optimize-now?generations=${generations}&population=${population}`,
-      { method: 'POST' }
-    )
-    return r.json()
-  },
-
-  async batchTasks(tasks) {
-    const r = await fetch('/api/v1/tasks/batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(tasks),
-    })
-    return r.json()
-  },
-
-  async registerNode(node) {
-    const r = await fetch('/api/v1/cluster/nodes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(node),
-    })
-    return r.json()
-  },
 }

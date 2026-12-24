@@ -151,4 +151,48 @@ class ResearchConfigurationApiTest {
         req.fixedMr = -0.1;
         expectBadRequest(req);
     }
+
+    private static ObjectiveWeights proposalWeights() {
+        ObjectiveWeights w = new ObjectiveWeights();
+        w.cpu = 0.5;
+        w.cpuBalance = w.ram = w.storage = w.bandwidth = 0.125;
+        w.fairness = 0;
+        return w;
+    }
+
+    @Test
+    void proposalFormulaCountsCpuBalance() throws Exception {
+        OptimizeRequest req = validRequest();
+        req.weights = proposalWeights();
+        req.balanceByVmSize = true;
+        // One task on every VM would need 1 of 2 and 2 of 4 cores: perfectly even.
+        for (int i = 0; i < 2; i++) {
+            req.tasks.get(i).cpuCores = i + 1.0;
+            req.vms.get(i).cpuCores = 2 * (i + 1.0);
+            req.tasks.get(i).lengthMI = 8000 * (i + 1);
+        }
+        mvc.perform(post("/api/v1/optimize")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(req)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.schedule[0].vmIndex").value(0))
+            .andExpect(jsonPath("$.schedule[1].vmIndex").value(1))
+            .andExpect(jsonPath("$.metrics.cpuCv").value(0.0));
+    }
+
+    @Test
+    void cpuBalanceNeedsCores() throws Exception {
+        OptimizeRequest req = validRequest();
+        req.weights = proposalWeights();
+        expectBadRequest(req);
+    }
+
+    @Test
+    void cpuBalanceIsLeftOutWithoutCores() throws Exception {
+        mvc.perform(post("/api/v1/optimize")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(validRequest())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.metrics.cpuCv").isEmpty());
+    }
 }

@@ -9,7 +9,7 @@ import java.util.Comparator;
 
 /**
  * Paired t-test, Wilcoxon signed-rank test and Holm correction. These are the
- * same calculations as samoga_fixed_repaired/scripts/run_comparison.py.
+ * same calculations as SciPy, which samoga_fixed_repaired/scripts/run_comparison.py uses.
  */
 public final class PairedTests {
 
@@ -50,12 +50,14 @@ public final class PairedTests {
         for (int i = 0; i < n; i++) order[i] = i;
         Arrays.sort(order, Comparator.comparingDouble(i -> Math.abs(d[i])));
 
-        double wPlus = 0;
+        double wPlus = 0, tied = 0;
         boolean ties = false;
         for (int i = 0; i < n; ) {
             int j = i;
             while (j + 1 < n && Math.abs(d[order[j + 1]]) == Math.abs(d[order[i]])) j++;
             if (j > i) ties = true;
+            double group = j - i + 1;
+            tied += group * group * group - group;
             double rank = (i + j) / 2.0 + 1;
             for (int k = i; k <= j; k++) if (d[order[k]] > 0) wPlus += rank;
             i = j + 1;
@@ -73,7 +75,7 @@ public final class PairedTests {
             return Math.min(1, 2 * tail / Math.pow(2, n));
         }
         double mu = n * (n + 1) / 4.0;
-        double sigma = Math.sqrt(n * (n + 1) * (2 * n + 1) / 24.0);
+        double sigma = Math.sqrt(n * (n + 1) * (2 * n + 1) / 24.0 - tied / 48);
         double z = Math.abs(wPlus - mu) / sigma;
         return z == 0 ? 1 : Erf.erfc(z / Math.sqrt(2));
     }

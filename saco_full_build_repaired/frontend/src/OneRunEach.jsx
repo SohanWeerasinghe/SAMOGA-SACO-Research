@@ -4,7 +4,7 @@ import {fmt} from './ui.jsx';
 /** The settings that must be equal before two runs can be compared. */
 function conditions({request: r = {}}) {
   return JSON.stringify([r.tasks, r.vms, r.seed, r.populationSize, r.maxGenerations, r.maxEvaluations,
-    r.weights, r.capacityAware, !!r.balanceByVmSize, r.noiseLevel, r.measureRsi]);
+    r.weights, r.capacityAware, !!r.balanceByVmSize, r.earlyStop !== false, r.noiseLevel, r.measureRsi]);
 }
 
 export default function OneRunEach({runs: chosen, running, progress, disabled, onRun, onChoose, onExport}) {

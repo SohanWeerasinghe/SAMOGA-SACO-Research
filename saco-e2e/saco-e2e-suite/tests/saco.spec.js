@@ -55,7 +55,7 @@ test('07 a run and its result page',async({page})=>{
  for(const track of await timeline.getByRole('img').all()){const vm=(await track.getAttribute('aria-label')).split(':')[0];await expect(track.locator('i')).toHaveCount(rows.filter(r=>r[1]===vm).length);}
  const last=Math.max(...rows.map(r=>parseFloat(r[4].replace(',',''))));await expect(page.locator('.metric').filter({hasText:'Last task finishes'})).toContainText(`${last} s`);
  await timeline.locator('.vm-track i').first().hover();const [name]=(await page.locator('.vm-tip b').allTextContents());const row=rows.find(r=>r[0]===name);await expect(page.locator('.vm-tip')).toContainText(`${row[3]} to ${row[4]}`);
- await expect(page.getByText('How much of the VMs was used')).toBeVisible();await expect(page.getByRole('table',{name:'Balance'}).locator('tr')).toHaveCount(4);
+ await expect(page.getByText('How much of the VMs was used')).toBeVisible();await expect(page.getByRole('table',{name:'Balance'}).locator('tr')).toHaveCount(5);
  const download=page.waitForEvent('download');await page.getByRole('button',{name:/Export all data/}).click();expect((await download).suggestedFilename()).toMatch(/^saco-job-/);
 });
 test('08 seven charts and SVG export',async({page})=>{
@@ -220,12 +220,12 @@ test('23 own algorithm: mistakes are explained',async({page})=>{
  }
 });
 test('24 own algorithm cannot reach the network or saved data',async({page})=>{
- const answers=[];page.on('response',r=>{if(r.url().includes('/api/v1/cluster'))answers.push(r.url());});
+ const answers=[];page.on('response',r=>{if(r.url().includes('/api/v1/environment'))answers.push(r.url());});
  const seen=probe=>`function schedule(){let r;try{r=${probe};}catch(e){r='blocked '+e.name;}throw new Error('probe: '+r);}`;
  for(const probe of ["typeof localStorage","typeof document","typeof window"]){
   await writeScript(page,seen(probe));await expect(page.getByRole('alert')).toContainText('probe: undefined');
  }
- await writeScript(page,seen("(()=>{const x=new XMLHttpRequest();x.open('GET','"+new URL(page.url()).origin+"/api/v1/cluster/state',false);x.send();return x.status+x.responseText;})()"));
+ await writeScript(page,seen("(()=>{const x=new XMLHttpRequest();x.open('GET','"+new URL(page.url()).origin+"/api/v1/environment',false);x.send();return x.status+x.responseText;})()"));
  await expect(page.getByRole('alert')).toContainText('probe: blocked');
  await writeScript(page,seen("indexedDB.open('x')&&'open'"));await expect(page.getByRole('alert')).toContainText('probe: blocked');
  expect(answers).toEqual([]);
@@ -617,4 +617,22 @@ test('50 the online version says that it is limited',async({page})=>{
  }
  await page.getByRole('button',{name:'Set up a comparison'}).click();await page.getByRole('button',{name:'Start fair comparison'}).click();
  await expect(page.getByRole('alert')).toContainText('7.8 times too big');
+});
+test('51 the two formulas and the settings of the dissertation',async({page})=>{
+ await openSmall(page);await builder(page);const detail=name=>page.locator('.run-detail').filter({hasText:name});
+ await expect(detail('Formula')).toContainText('Main formula');await expect(detail('Balance')).toContainText('By VM size');
+ await expect(page.getByLabel('Schedules per generation')).toHaveValue('20');await expect(page.getByLabel('Evaluations per run')).toHaveValue('10000');
+ await page.getByRole('button',{name:/^Proposal formula/}).click();await expect(detail('Formula')).toContainText('Proposal formula');
+ for(const [key,weight] of [['cpu','0.5'],['cpuBalance','0.125'],['ram','0.125'],['fairness','0']])await expect(page.locator('#weight-'+key)).toHaveValue(weight);
+ const sent=page.waitForRequest(r=>r.url().endsWith('/api/v1/optimize'));await page.getByRole('button',{name:'Run',exact:true}).click();
+ const body=(await sent).postDataJSON();expect(body.weights).toEqual({cpu:0.5,cpuBalance:0.125,ram:0.125,storage:0.125,bandwidth:0.125,fairness:0});
+ expect(body).toMatchObject({populationSize:20,maxGenerations:650,maxEvaluations:10000,earlyStop:false,balanceByVmSize:true,capacityAware:true});
+ await expect(page.getByText('All four balance values are part of the fitness.')).toBeVisible({timeout:30000});
+ // The browser scores an own algorithm in the same way, or the backend refuses the comparison.
+ await nav(page,'Your algorithm').click();
+ await page.getByLabel('Algorithm script').fill("const name='First that fits';function schedule(p,tools){return p.tasks.map((t,i)=>tools.allowedVms[i][0]);}");
+ await page.getByRole('button',{name:'Check script'}).click();await expect(page.getByText('First that fits works.')).toBeVisible();
+ await compare(page,'Fair comparison');await page.getByLabel(/Tuning seeds/).fill('2');await page.getByLabel(/Test seeds/).fill('5');
+ await page.getByRole('button',{name:'Start fair comparison'}).click();
+ await expect(page.getByRole('table',{name:'Test results'}).getByRole('row').filter({hasText:'First that fits'})).toBeVisible({timeout:80000});
 });
