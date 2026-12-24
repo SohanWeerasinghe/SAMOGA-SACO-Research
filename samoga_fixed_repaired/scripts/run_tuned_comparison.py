@@ -3,9 +3,13 @@
 
 1. Tuning: 6 settings per GA mode on sample 2027, seeds 101 to 110. The setting
    with the lowest mean fitness is chosen for each mode.
-2. Test: the chosen and default settings on sample 2026, seeds 1 to 30.
+2. Test: the chosen and default settings on sample 2026 (--test-sample), seeds 1 to 30.
    --all-settings also runs the settings that were not chosen.
 3. Baselines: Round-Robin and Min-Min on the test sample.
+
+--tasks sets the workload size and --formula the objective. "main" is the formula
+of the published results, "proposal" is 50% makespan and 12.5% for the balance of
+each resource. Use --workers 1 when the computing times matter.
 
 Example:
   python3 scripts/run_tuned_comparison.py --dataset /path/to/batch_task.csv \\
@@ -35,7 +39,7 @@ SETTINGS = {
                  for f in (0.05, 0.1, 0.2, 0.5, 1.0, 2.0)},
 }
 DEFAULTS = {"fixed": "fixed_mr0.05", "shade": "shade_h10_s0.1", "adaptive": "adaptive_f1.0"}
-TUNING_SAMPLE, TEST_SAMPLE = 2027, 2026
+TUNING_SAMPLE = 2027
 
 
 def run_batch(names, seeds, sample_seed, args, folder):
@@ -61,9 +65,9 @@ def run_baseline(name, args):
         "java", "-cp", str(base.JAR), "com.samoga.SamogaRunner",
         "--mode", "alibaba", "--file", str(args.dataset),
         "--tasks", str(args.tasks), "--vms", str(args.vms),
-        "--sample-seed", str(TEST_SAMPLE), "--resource-seed", str(args.resource_seed),
-        "--task-cache", str(args.samples / f"sample-{TEST_SAMPLE}.csv"),
-        "--baseline", name,
+        "--sample-seed", str(args.test_sample), "--resource-seed", str(args.resource_seed),
+        "--task-cache", str(args.samples / f"sample-{args.test_sample}.csv"),
+        "--formula", args.formula, "--baseline", name,
     ]
     out = subprocess.run(command, cwd=base.PROJECT, text=True, check=True,
                          stdout=subprocess.PIPE).stdout
@@ -77,7 +81,7 @@ def compare(rows, pairs, label):
     by = {(r["algorithm"], r["seed"]): r for r in rows}
     seeds = sorted({r["seed"] for r in rows})
     out = []
-    for metric in base.METRICS:
+    for metric in base.METRICS + ("optimization_seconds",):
         block = []
         for a, b in pairs:
             va = [by[(a, s)][metric] for s in seeds]
@@ -89,6 +93,9 @@ def compare(rows, pairs, label):
             block.append({
                 "analysis": label, "metric": metric, "a": a, "b": b, "n": len(diffs),
                 "mean_a": mean(va), "mean_b": mean(vb), "mean_diff_a_minus_b": mean(diffs),
+                "ci95_low": base.confidence_interval(diffs)[0],
+                "ci95_high": base.confidence_interval(diffs)[1],
+                "effect_size_dz": base.effect_size(diffs),
                 "a_better_seeds": sum(sign * d < 0 for d in diffs),
                 "b_better_seeds": sum(sign * d > 0 for d in diffs),
                 "ties": sum(d == 0 for d in diffs),
@@ -112,12 +119,17 @@ def main():
     p.add_argument("--dataset", type=Path, default=base.DATASET,
                    help="path to Alibaba 2018 batch_task.csv")
     p.add_argument("--output", required=True)
+    p.add_argument("--tasks", type=int, default=1000)
+    p.add_argument("--test-sample", type=int, default=2026)
+    p.add_argument("--formula", choices=("main", "proposal"), default="main")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--all-settings", action="store_true",
                    help="also test the settings that were not chosen")
     p.add_argument("--samples", type=Path,
                    help="folder for the sampled task files (default: inside --output)")
     args = p.parse_args()
+    if args.test_sample == TUNING_SAMPLE:
+        sys.exit("The test sample must differ from the tuning sample")
     if not base.JAR.is_file(): sys.exit(f"Missing JAR: {base.JAR}")
     if not args.dataset.is_file(): sys.exit(f"Missing dataset: {args.dataset}")
     output = Path(args.output).resolve()
@@ -126,7 +138,7 @@ def main():
     args.dataset = args.dataset.resolve()
     args.samples = (args.samples or output / "samples").resolve()
     args.samples.mkdir(parents=True, exist_ok=True)
-    vars(args).update(tasks=1000, vms=10, generations=650, population=20, budget=10000,
+    vars(args).update(vms=10, generations=650, population=20, budget=10000,
                       vm_profile="heterogeneous", capacity="true", fairness_aging="true",
                       resource_model="lognormal", resource_seed=2026)
 
@@ -144,7 +156,7 @@ def main():
 
     print("Testing...", flush=True)
     names = every if args.all_settings else set(chosen.values()) | set(DEFAULTS.values())
-    rows = run_batch(names, range(1, 31), TEST_SAMPLE, args, output / "test")
+    rows = run_batch(names, range(1, 31), args.test_sample, args, output / "test")
 
     def role(name):
         return ("tuned" if name in chosen.values()

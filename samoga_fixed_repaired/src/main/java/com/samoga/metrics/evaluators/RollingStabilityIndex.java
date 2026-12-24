@@ -135,11 +135,23 @@ public class RollingStabilityIndex {
             double[] vmMips, int numVms, double noiseLevel, int trials, long seed,
             double[] vmRamCap, double[] vmStorageCap, double[] vmBwCap,
             double wCpu, double wRam, double wSto, double wBw, double wFair) {
+        return compute(chromosome, taskRamMb, taskStorageMb, taskBwMbps, taskLength, vmMips, numVms,
+                noiseLevel, trials, seed, vmRamCap, vmStorageCap, vmBwCap, null,
+                wCpu, wRam, wSto, wBw, wFair);
+    }
+
+    /** As above, with CPU balance. {@code cpu} may be null when cores are not known. */
+    public static RSIResult compute(int[] chromosome, double[] taskRamMb,
+            double[] taskStorageMb, double[] taskBwMbps, long[] taskLength,
+            double[] vmMips, int numVms, double noiseLevel, int trials, long seed,
+            double[] vmRamCap, double[] vmStorageCap, double[] vmBwCap,
+            CompositeFitnessMetric.CpuBalance cpu,
+            double wCpu, double wRam, double wSto, double wBw, double wFair) {
         if (!Double.isFinite(noiseLevel) || noiseLevel < 0 || noiseLevel >= 1 || trials < 2)
             throw new IllegalArgumentException("Noise must be in [0,1) and trials >= 2");
         double clean = CompositeFitnessMetric.computeDetailed(chromosome, taskRamMb,
                 taskStorageMb, taskBwMbps, taskLength, vmMips, numVms, null,
-                vmRamCap, vmStorageCap, vmBwCap,
+                vmRamCap, vmStorageCap, vmBwCap, cpu,
                 wCpu, wRam, wSto, wBw, wFair).composite;
         Random rng = new Random(seed);
         double[] scales = new double[chromosome.length];
@@ -150,7 +162,7 @@ public class RollingStabilityIndex {
                 scales[t] = 1.0 + (rng.nextDouble() * 2 - 1) * noiseLevel;
             fits[trial] = CompositeFitnessMetric.computeDetailed(chromosome, taskRamMb,
                     taskStorageMb, taskBwMbps, taskLength, vmMips, numVms, scales,
-                    vmRamCap, vmStorageCap, vmBwCap,
+                    vmRamCap, vmStorageCap, vmBwCap, cpu,
                     wCpu, wRam, wSto, wBw, wFair).composite;
             sum += fits[trial];
         }

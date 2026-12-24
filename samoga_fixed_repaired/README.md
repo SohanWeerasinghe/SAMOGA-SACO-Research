@@ -68,7 +68,15 @@ F = 0.40 × normalised makespan
   + 0.10 × (1 − Jain fairness of task counts)
 ```
 
-Makespan is normalised by a lower bound (total MI / total MIPS); the CV terms
+This is the main formula. `--formula proposal` uses the one from the project proposal
+instead, where load CV of the CPU counts the requested cores:
+
+```
+F = 0.50 × normalised makespan
+  + 0.125 × (CPU load CV + RAM load CV + storage load CV + bandwidth load CV)
+```
+
+Both report the CPU load CV. Makespan is normalised by a lower bound (total MI / total MIPS); the CV terms
 can exceed 1. `--makespan-weight` changes the first weight and rescales the
 rest. RSI (`1 − σ/μ` of fitness under ±10% duration noise, 30 trials) is
 reported for the final schedule.
@@ -102,12 +110,15 @@ Tuning options, whose defaults are the settings described above:
 | `--shade-memory` | 10 | SHADE memory size H |
 | `--shade-mr-spread` | 0.1 | Spread of SHADE's Cauchy draw for MR |
 | `--adaptive-mr-factor` | 1.0 | Multiplies the fitness-adaptive MR range [0.01, 0.10] |
+| `--formula` | main | `proposal` scores schedules with the proposal's formula |
 | `--baseline rr` or `minmin` | off | Score one Round-Robin or Min-Min schedule instead of running the GA |
 
 The study scripts refuse to overwrite an existing folder, check that every run
 used exactly the budget and has zero capacity violations, and write
 `results.csv` and `paired_tests.csv` (paired t-test and Wilcoxon signed-rank,
-Holm-corrected per metric). `run_comparison.py` also writes `aggregate.csv`;
+Holm-corrected per metric, with 95% confidence intervals and Cohen's dz).
+`run_tuned_comparison.py` takes `--tasks` and `--formula` for other problem sizes and
+the other formula. `run_comparison.py` also writes `aggregate.csv`;
 `run_tuned_comparison.py` also writes `tuning_summary.csv` and `baselines.csv`.
 
 Tests: `mvn test` (`AlibabaTraceSmokeTest` reads the full trace and is slow;

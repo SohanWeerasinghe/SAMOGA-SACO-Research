@@ -53,6 +53,11 @@ public class SamogaRunner {
                     "--makespan-weight must be between 0.0 and 1.0");
         }
 
+        String formula = getArg(args, "--formula", "main")
+                .trim().toLowerCase(java.util.Locale.ROOT);
+        if (!formula.equals("main") && !formula.equals("proposal"))
+            throw new IllegalArgumentException("--formula must be main or proposal");
+
 
         String algorithmArg = getArg(args, "--algorithm", "shade")
                 .trim().toLowerCase(java.util.Locale.ROOT);
@@ -202,11 +207,13 @@ public class SamogaRunner {
         // ---- 2. Configure objective function ----
         MultiResourceObjective objective = new MultiResourceObjective(numTasks, numVms)
                 .setTaskMips(taskMips)
+                .setTaskCores(taskCores)
                 .setTaskRamMb(taskRamMb)
                 .setTaskStorageMb(taskStorageMb)
                 .setTaskBwMbps(taskBwMbps)
                 .setTaskLength(taskLength)
                 .setVmMips(vmMips)
+                .setVmCores(fleet.cores)
                 .setVmRamMb(vmRamMb)
                 .setVmStorageMb(vmStorageMb)
                 .setVmBwMbps(vmBwMbps)
@@ -217,6 +224,10 @@ public class SamogaRunner {
                         (1.0 - makespanWeight) * (15.0 / 60.0),
                         (1.0 - makespanWeight) * (15.0 / 60.0),
                         (1.0 - makespanWeight) * (10.0 / 60.0));
+        // The formula in the proposal: makespan and the balance of all four resources.
+        if (formula.equals("proposal"))
+            objective.setWeights(0.5, 0.125, 0.125, 0.125, 0.125, 0);
+        System.out.println("Formula: " + formula);
 
         String baseline = getArg(args, "--baseline", "");
         if (!baseline.isEmpty()) {
@@ -301,7 +312,7 @@ public class SamogaRunner {
                         ? "unlimited"
                         : Long.toString(config.maxEvaluations));
 
-        System.out.printf("%nOptimization complete in %.2fs%n", runtimeMs / 1000.0);
+        System.out.printf("%nOptimization complete in %.3fs%n", runtimeMs / 1000.0);
 
         // ---- 4. Evaluate best schedule ----
         MultiResourceObjective.ObjectiveBreakdown bd = objective.evaluateDetailed(best);
@@ -383,9 +394,9 @@ public class SamogaRunner {
                     + CapacityModel.violations(schedule, eligibleVms));
         }
         System.out.printf(java.util.Locale.ROOT,
-                "BASELINE,%s,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f%n", name,
+                "BASELINE,%s,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f%n", name,
                 bd.composite, bd.makespan, bd.ramImbalance, bd.storageImbalance,
-                bd.bwImbalance, bd.fairnessPenalty);
+                bd.bwImbalance, bd.fairnessPenalty, bd.cpuImbalance);
     }
 
     // -------------------------------------------------------------------------

@@ -533,6 +533,7 @@ public class SamogaEngine {
                 objective.evaluateDetailed(bestIndividual);
 
         s.makespan = bd.makespan;
+        s.cpuImbalance = bd.cpuImbalance;
         s.ramImbalance = bd.ramImbalance;
         s.storageImbalance = bd.storageImbalance;
         s.bwImbalance = bd.bwImbalance;

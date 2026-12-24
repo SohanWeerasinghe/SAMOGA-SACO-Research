@@ -16,14 +16,16 @@ public class MultiResourceObjective {
     // -------------------------------------------------------------------------
     // Weights (must sum to 1.0, configurable per experiment)
     // -------------------------------------------------------------------------
-    private double wCpu       = 0.40;
+    private double wCpu       = 0.40;  // makespan
     private double wRam       = 0.20;
     private double wStorage   = 0.15;
     private double wBandwidth = 0.15;
     private double wFairness  = 0.10;
+    private double wCpuBalance = 0;  // used by the proposal's formula
 
     // Per-task resource requirements (set by the workload parser)
     private double[] taskMips;       // CPU demand in MIPS
+    private double[] taskCores;      // CPU demand in cores (for CPU balance), optional
     private double[] taskRamMb;      // RAM demand in MB
     private double[] taskStorageMb;  // Storage demand in MB
     private double[] taskBwMbps;     // Bandwidth demand in Mbps
@@ -31,6 +33,7 @@ public class MultiResourceObjective {
 
     // Per-VM capacities
     private double[] vmMips;
+    private double[] vmCores;
     private double[] vmRamMb;
     private double[] vmStorageMb;
     private double[] vmBwMbps;
@@ -73,7 +76,18 @@ public class MultiResourceObjective {
                 capacityNormalizedBalance ? vmRamMb : null,
                 capacityNormalizedBalance ? vmStorageMb : null,
                 capacityNormalizedBalance ? vmBwMbps : null,
-                wCpu, wRam, wStorage, wBandwidth, wFairness);
+                cpuBalance(), wCpu, wRam, wStorage, wBandwidth, wFairness);
+    }
+
+    /** Null when the CPU cores are not known. */
+    private com.samoga.metrics.evaluators.CompositeFitnessMetric.CpuBalance cpuBalance() {
+        if (taskCores == null || vmCores == null) {
+            if (wCpuBalance > 0)
+                throw new IllegalStateException("CPU balance needs the cores of every task and VM");
+            return null;
+        }
+        return new com.samoga.metrics.evaluators.CompositeFitnessMetric.CpuBalance(
+                taskCores, capacityNormalizedBalance ? vmCores : null, wCpuBalance);
     }
 
     /** Evaluate noisy task durations without changing objective data. */
@@ -90,7 +104,7 @@ public class MultiResourceObjective {
                 capacityNormalizedBalance ? vmRamMb : null,
                 capacityNormalizedBalance ? vmStorageMb : null,
                 capacityNormalizedBalance ? vmBwMbps : null,
-                wCpu, wRam, wStorage, wBandwidth, wFairness);
+                cpuBalance(), wCpu, wRam, wStorage, wBandwidth, wFairness);
     }
 
     // -------------------------------------------------------------------------
@@ -102,6 +116,8 @@ public class MultiResourceObjective {
         public double makespan;
         public double makespanSeconds;
         public double referenceMakespan;
+        /** NaN when the CPU cores are not known. */
+        public double cpuImbalance = Double.NaN;
         public double ramImbalance;
         public double storageImbalance;
         public double bwImbalance;
@@ -111,8 +127,8 @@ public class MultiResourceObjective {
         @Override
         public String toString() {
             return String.format(
-                "Makespan=%.4f  RAM-CV=%.4f  Stor-CV=%.4f  BW-CV=%.4f  Fair=%.4f  → F=%.6f",
-                makespan, ramImbalance, storageImbalance, bwImbalance, fairnessPenalty, composite);
+                "Makespan=%.4f  CPU-CV=%.4f  RAM-CV=%.4f  Stor-CV=%.4f  BW-CV=%.4f  Fair=%.4f  → F=%.6f",
+                makespan, cpuImbalance, ramImbalance, storageImbalance, bwImbalance, fairnessPenalty, composite);
         }
     }
 
@@ -126,6 +142,7 @@ public class MultiResourceObjective {
         bd.makespan = measured.normMakespan;
         bd.makespanSeconds = measured.makespanSeconds;
         bd.referenceMakespan = measured.referenceMakespan;
+        bd.cpuImbalance = measured.cpuCV;
         bd.ramImbalance = measured.ramCV;
         bd.storageImbalance = measured.storageCV;
         bd.bwImbalance = measured.bwCV;
@@ -139,11 +156,13 @@ public class MultiResourceObjective {
     // -------------------------------------------------------------------------
 
     public MultiResourceObjective setTaskMips(double[] v)      { taskMips = v;      return this; }
+    public MultiResourceObjective setTaskCores(double[] v)     { taskCores = v;     return this; }
     public MultiResourceObjective setTaskRamMb(double[] v)     { taskRamMb = v;     return this; }
     public MultiResourceObjective setTaskStorageMb(double[] v) { taskStorageMb = v; return this; }
     public MultiResourceObjective setTaskBwMbps(double[] v)    { taskBwMbps = v;    return this; }
     public MultiResourceObjective setTaskLength(long[] v)      { taskLength = v;    return this; }
     public MultiResourceObjective setVmMips(double[] v)        { vmMips = v;        return this; }
+    public MultiResourceObjective setVmCores(double[] v)       { vmCores = v;       return this; }
     public MultiResourceObjective setVmRamMb(double[] v)       { vmRamMb = v;       return this; }
     public MultiResourceObjective setVmStorageMb(double[] v)   { vmStorageMb = v;   return this; }
     public MultiResourceObjective setVmBwMbps(double[] v)      { vmBwMbps = v;      return this; }
@@ -157,9 +176,15 @@ public class MultiResourceObjective {
 
     public MultiResourceObjective setWeights(double cpu, double ram,
                                              double storage, double bw, double fair) {
+        return setWeights(cpu, 0, ram, storage, bw, fair);
+    }
+
+    /** As above, with a weight for CPU balance. {@code makespan} is the first weight above. */
+    public MultiResourceObjective setWeights(double makespan, double cpuBalance, double ram,
+                                             double storage, double bw, double fair) {
         com.samoga.metrics.evaluators.CompositeFitnessMetric.validateWeights(
-                cpu, ram, storage, bw, fair);
-        wCpu = cpu; wRam = ram; wStorage = storage; wBandwidth = bw; wFairness = fair;
+                makespan, cpuBalance, ram, storage, bw, fair);
+        wCpu = makespan; wCpuBalance = cpuBalance; wRam = ram; wStorage = storage; wBandwidth = bw; wFairness = fair;
         return this;
     }
 }

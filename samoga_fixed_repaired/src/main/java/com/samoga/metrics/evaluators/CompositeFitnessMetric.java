@@ -21,10 +21,22 @@ public class CompositeFitnessMetric {
     public static final double W_BANDWIDTH= 0.15;
     public static final double W_FAIRNESS = 0.10;
 
+    /**
+     * CPU balance: the CV of the CPU cores requested on each VM. It is measured
+     * whenever cores are known, and counts in the fitness when weight is above 0.
+     *
+     * @param taskCores CPU cores each task requests
+     * @param vmCores   cores of each VM, or null to use the raw requested cores
+     * @param weight    weight in the fitness
+     */
+    public record CpuBalance(double[] taskCores, double[] vmCores, double weight) { }
+
     public static class FitnessBreakdown {
         public double normMakespan;
         public double makespanSeconds;
         public double referenceMakespan;
+        /** NaN when the CPU cores are not known. */
+        public double cpuCV = Double.NaN;
         public double ramCV;
         public double storageCV;
         public double bwCV;
@@ -132,7 +144,19 @@ public class CompositeFitnessMetric {
             long[] taskLength, double[] vmMips, int numVms, double[] executionScales,
             double[] vmRamCap, double[] vmStorageCap, double[] vmBwCap,
             double wCpu, double wRam, double wSto, double wBw, double wFair) {
-        validateWeights(wCpu, wRam, wSto, wBw, wFair);
+        return computeDetailed(chromosome, taskRamMb, taskStorageMb, taskBwMbps, taskLength,
+                vmMips, numVms, executionScales, vmRamCap, vmStorageCap, vmBwCap, null,
+                wCpu, wRam, wSto, wBw, wFair);
+    }
+
+    /** As above, with CPU balance. {@code cpu} may be null when cores are not known. */
+    public static FitnessBreakdown computeDetailed(int[] chromosome,
+            double[] taskRamMb, double[] taskStorageMb, double[] taskBwMbps,
+            long[] taskLength, double[] vmMips, int numVms, double[] executionScales,
+            double[] vmRamCap, double[] vmStorageCap, double[] vmBwCap, CpuBalance cpu,
+            double wCpu, double wRam, double wSto, double wBw, double wFair) {
+        double wCpuBalance = cpu == null ? 0 : cpu.weight();
+        validateWeights(wCpu, wCpuBalance, wRam, wSto, wBw, wFair);
         boolean normalize = vmRamCap != null || vmStorageCap != null || vmBwCap != null;
         if (normalize) {
             if (vmRamCap == null || vmStorageCap == null || vmBwCap == null
@@ -206,6 +230,10 @@ public class CompositeFitnessMetric {
         bd.wCpu = wCpu; bd.wRam = wRam; bd.wSto = wSto; bd.wBw = wBw; bd.wFair = wFair;
         bd.composite = wCpu * normMs + wRam * ramCV + wSto * stoCV
                      + wBw  * bwCV   + wFair * fairPenalty;
+        if (cpu != null) {
+            bd.cpuCV = cpuCV(chromosome, cpu, numVms);
+            if (wCpuBalance > 0) bd.composite += wCpuBalance * bd.cpuCV;
+        }
         return bd;
     }
 
@@ -224,8 +252,28 @@ public class CompositeFitnessMetric {
                 W_CPU, W_RAM, W_STORAGE, W_BANDWIDTH, W_FAIRNESS).composite;
     }
 
+    private static double cpuCV(int[] chromosome, CpuBalance cpu, int numVms) {
+        double[] cores = cpu.taskCores(), capacity = cpu.vmCores();
+        if (cores.length != chromosome.length || (capacity != null && capacity.length != numVms))
+            throw new IllegalArgumentException("CPU core dimensions must match");
+        double[] load = new double[numVms];
+        for (int t = 0; t < chromosome.length; t++) {
+            validateDemand(cores[t]);
+            load[chromosome[t]] += cores[t];
+        }
+        if (capacity != null) {
+            for (int v = 0; v < numVms; v++) {
+                if (!(capacity[v] > 0) || !Double.isFinite(capacity[v]))
+                    throw new IllegalArgumentException("VM capacities must be finite and positive");
+                load[v] /= capacity[v];
+            }
+        }
+        return ResourceBalanceCVMetric.coefficientOfVariation(load);
+    }
+
     public static void validateWeights(double... weights) {
-        if (weights.length != 5) throw new IllegalArgumentException("Five weights required");
+        if (weights.length != 5 && weights.length != 6)
+            throw new IllegalArgumentException("Five or six weights required");
         double sum = 0;
         for (double weight : weights) {
             if (!Double.isFinite(weight) || weight < 0)

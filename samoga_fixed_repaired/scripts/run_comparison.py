@@ -27,6 +27,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import mean, median, stdev
 
+import numpy as np
+from scipy import stats
+
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parent
 JAR = PROJECT / "target/samoga-framework-1.0.0.jar"
@@ -34,7 +37,7 @@ DATASET = ROOT / "datasets/alibaba-2018/batch_task.csv"  # default; override wit
 
 ALGORITHMS = ("shade", "fixed", "adaptive")
 METRICS = ("fitness", "makespan", "ram_cv", "storage_cv",
-           "bandwidth_cv", "fairness_penalty", "rsi")
+           "bandwidth_cv", "fairness_penalty", "cpu_cv", "rsi")
 
 
 def run_one(algorithm, seed, args, output_root, cache, extra=(), name=None):
@@ -54,6 +57,7 @@ def run_one(algorithm, seed, args, output_root, cache, extra=(), name=None):
         "--fairness-aging", args.fairness_aging,
         "--resource-model", args.resource_model,
         "--resource-seed", str(args.resource_seed),
+        "--formula", args.formula,
         "--task-cache", str(cache), "--output", str(folder), *extra,
     ]
     result = subprocess.run(command, cwd=PROJECT, text=True,
@@ -88,96 +92,50 @@ def run_one(algorithm, seed, args, output_root, cache, extra=(), name=None):
         "storage_cv": float(last["storageImbalance"]),
         "bandwidth_cv": float(last["bwImbalance"]),
         "fairness_penalty": float(last["fairnessPenalty"]),
+        "cpu_cv": float(last["cpuImbalance"]),
         "rsi": float(re.search(r"RSI=([0-9.]+)", summary).group(1)),
         "evaluations": used,
         "capacity_violations": violations,
         "fairness_evaluations": int(fair.group(1)),
         "fairness_accepted": int(fair.group(2)),
+        "optimization_seconds": float(
+            re.search(r"Optimization complete in ([0-9.]+)s", result.stdout).group(1)),
     }
 
 
 # ---------------------------------------------------------------------------
-# Statistics (pure Python, no scipy needed)
+# Statistics
 # ---------------------------------------------------------------------------
 
-def _betacf(a, b, x):
-    """Continued fraction for the regularized incomplete beta (Numerical Recipes)."""
-    tiny = 1e-300
-    qab, qap, qam = a + b, a + 1.0, a - 1.0
-    c, d = 1.0, 1.0 - qab * x / qap
-    d = 1.0 / (d if abs(d) > tiny else tiny)
-    h = d
-    for m in range(1, 300):
-        m2 = 2 * m
-        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
-        d = 1.0 + aa * d; d = 1.0 / (d if abs(d) > tiny else tiny)
-        c = 1.0 + aa / c; c = c if abs(c) > tiny else tiny
-        h *= d * c
-        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
-        d = 1.0 + aa * d; d = 1.0 / (d if abs(d) > tiny else tiny)
-        c = 1.0 + aa / c; c = c if abs(c) > tiny else tiny
-        delta = d * c
-        h *= delta
-        if abs(delta - 1.0) < 1e-15:
-            break
-    return h
-
-
-def _betainc(a, b, x):
-    if x <= 0: return 0.0
-    if x >= 1: return 1.0
-    lbeta = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
-    front = math.exp(lbeta + a * math.log(x) + b * math.log(1 - x))
-    if x < (a + 1) / (a + b + 2):
-        return front * _betacf(a, b, x) / a
-    return 1.0 - front * _betacf(b, a, 1 - x) / b
-
-
 def paired_t(diffs):
-    n = len(diffs)
-    sd = stdev(diffs)
-    if sd == 0:
+    """Paired t-test. Returns t and the two-sided p."""
+    if stdev(diffs) == 0:
         return float("nan"), 1.0
-    t = mean(diffs) / (sd / math.sqrt(n))
-    df = n - 1
-    p = _betainc(df / 2.0, 0.5, df / (df + t * t))
-    return t, p
+    result = stats.ttest_1samp(diffs, 0)
+    return float(result.statistic), float(result.pvalue)
 
 
 def wilcoxon_signed_rank(diffs):
     """Two-sided p. Exact when there are no ties or zeros, else normal approximation."""
-    d = [x for x in diffs if x != 0]
-    n = len(d)
-    if n == 0:
+    d = np.array([x for x in diffs if x != 0])
+    if d.size == 0:
         return float("nan"), 1.0
-    order = sorted(range(n), key=lambda i: abs(d[i]))
-    ranks = [0.0] * n
-    i = 0
-    ties = False
-    while i < n:
-        j = i
-        while j + 1 < n and abs(d[order[j + 1]]) == abs(d[order[i]]):
-            j += 1
-        if j > i:
-            ties = True
-        for k in range(i, j + 1):
-            ranks[order[k]] = (i + j) / 2.0 + 1
-        i = j + 1
-    w_plus = sum(r for r, x in zip(ranks, d) if x > 0)
-    if not ties and len(d) == len(diffs) and n <= 60:
-        total = n * (n + 1) // 2
-        counts = [0] * (total + 1)
-        counts[0] = 1
-        for r in range(1, n + 1):
-            for s in range(total, r - 1, -1):
-                counts[s] += counts[s - r]
-        w = int(round(min(w_plus, total - w_plus)))
-        p = 2 * sum(counts[: w + 1]) / 2 ** n
-        return w_plus, min(1.0, p)
-    mu = n * (n + 1) / 4
-    sigma = math.sqrt(n * (n + 1) * (2 * n + 1) / 24)
-    z = (w_plus - mu) / sigma
-    return w_plus, math.erfc(abs(z) / math.sqrt(2))
+    ranks = stats.rankdata(np.abs(d))
+    exact = d.size == len(diffs) and d.size <= 60 and np.unique(np.abs(d)).size == d.size
+    result = stats.wilcoxon(d, method="exact" if exact else "asymptotic")
+    return float(ranks[d > 0].sum()), float(result.pvalue)
+
+
+def confidence_interval(diffs, level=0.95):
+    """Confidence interval of the mean paired difference."""
+    half = stats.t.ppf((1 + level) / 2, len(diffs) - 1) * stdev(diffs) / math.sqrt(len(diffs))
+    return mean(diffs) - half, mean(diffs) + half
+
+
+def effect_size(diffs):
+    """Cohen's dz: the mean paired difference divided by its standard deviation."""
+    sd = stdev(diffs)
+    return mean(diffs) / sd if sd else 0.0
 
 
 def holm(pvalues):
@@ -217,6 +175,9 @@ def write_statistics(results, output_root):
                 wins = sum(1 for x in diffs if x < 0)
                 block.append({"metric": metric, "a": a, "b": b, "n": len(diffs),
                               "mean_diff_a_minus_b": mean(diffs),
+                              "ci95_low": confidence_interval(diffs)[0],
+                              "ci95_high": confidence_interval(diffs)[1],
+                              "effect_size_dz": effect_size(diffs),
                               "a_better_seeds": wins,
                               "t": t, "p_t": pt, "wilcoxon_w_plus": wplus,
                               "p_wilcoxon": pw})
@@ -246,6 +207,8 @@ def main():
     p.add_argument("--capacity", choices=("true", "false"), default=None)
     p.add_argument("--fairness-aging", choices=("true", "false"), default="true")
     p.add_argument("--resource-model", choices=("lognormal", "proxy"), default="lognormal")
+    p.add_argument("--formula", choices=("main", "proposal"), default="main",
+                   help="main: 40/20/15/15/10; proposal: 50%% makespan and 12.5%% per resource")
     p.add_argument("--resource-seed", type=int, default=2026)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--dataset", type=Path, default=DATASET,
