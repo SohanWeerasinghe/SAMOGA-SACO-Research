@@ -1,0 +1,35 @@
+{
+  "formula": "main",
+  "weights": {
+    "makespan": 0.4,
+    "cpu_balance": 0,
+    "ram": 0.2,
+    "storage": 0.15,
+    "bandwidth": 0.15,
+    "fairness": 0.1
+  },
+  "tasks": 100,
+  "vms": 10,
+  "vm_profile": "heterogeneous",
+  "population": 20,
+  "generations": 650,
+  "evaluations_per_run": 10000,
+  "early_stop": false,
+  "tuning_sample_seed": 2027,
+  "tuning_ga_seeds": [
+    101,
+    110
+  ],
+  "test_sample_seed": 2026,
+  "test_ga_seeds": [
+    1,
+    30
+  ],
+  "resource_seed": 2026,
+  "crossover_rate_fixed": 0.5,
+  "chosen_settings": {
+    "fixed": "fixed_mr0.02",
+    "shade": "shade_h20_s0.01",
+    "adaptive": "adaptive_f0.5"
+  }
+}

@@ -21,6 +21,14 @@ So the 4% gap below comes from comparing default settings. It does not show that
 SHADE beats a well-tuned fixed GA. Details:
 [equal-tuning/README.md](equal-tuning/README.md).
 
+## Both formulas at three sizes (24 December 2026)
+
+The equal-tuning comparison was repeated at 100, 500 and 1,000 tasks, with the main
+formula and with the formula of the project proposal. SHADE and the tuned fixed GA have
+no clear difference in 5 of the 6 cases, and SHADE depends least on its settings in all 6.
+Details, computation time and how SHADE's rates change:
+[two-formulas/README.md](two-formulas/README.md).
+
 ## Default-settings experiments (13 December 2026)
 
  Full write-up:

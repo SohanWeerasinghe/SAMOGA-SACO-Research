@@ -73,7 +73,7 @@ results.
 | `fixtures/` | Example requests and verified results for SACO. |
 | `research-tools/`, `research-workloads/` | Synthetic workload generator, the generated cross-workload task/VM sets, and significance analysis. |
 | `experiments/` | Summary CSVs of the October synthetic experiments, run with an earlier SHADE version (see [experiments/README.md](experiments/README.md)). |
-| `results/` | Alibaba experiments: default settings and the equal-tuning comparison (see [results/README.md](results/README.md)). |
+| `results/` | Alibaba experiments: default settings, the equal-tuning comparison and both formulas at three sizes (see [results/README.md](results/README.md)). |
 | `start.sh` | Starts the SACO backend and console together, and builds the backend the first time. |
 | `render.yaml` | Settings for hosting SACO on Render, see [Host it online](#host-it-online). |
 | `docs/images/` | Pictures of the console for this page. |
@@ -180,7 +180,11 @@ What to expect from the free plan:
 With equal tuning, SHADE and the fixed GA are statistically tied (mean fitness
 0.5217 and 0.5239, p = 0.06), and both beat Round-Robin and Min-Min. With default
 settings SHADE is about 4% better than the fixed GA. SHADE's advantage is that it
-depends less on its settings, not that it beats a well-tuned fixed GA. Details in
+depends less on its settings, not that it beats a well-tuned fixed GA.
+
+The same comparison at 100, 500 and 1,000 tasks, with the main formula and with the
+formula of the project proposal, gives no clear difference between SHADE and the tuned
+fixed GA in 5 of 6 cases. SHADE needs 5% to 7% more computation time. Details in
 [results/README.md](results/README.md).
 
 ## Reproducing the main experiments
@@ -274,8 +278,8 @@ These are design choices, not measurements, and are stated in the dissertation:
 ## Limits
 
 * **One real workload for the main result.** The dissertation comparison uses one sample
-  of 1,000 Alibaba tasks, 10 VMs and one set of objective weights. Other workloads can
-  give another order.
+  of Alibaba tasks (100, 500 and 1,000 of them), 10 VMs and two sets of objective weights.
+  Other workloads can give another order.
 * **A simple search comes close.** On the same Alibaba tasks, the hill-climbing example
   of the Your algorithm page reached a mean fitness of 0.5258, against 0.5217 for SHADE,
   with no clear difference between them. The results do not show that a genetic
